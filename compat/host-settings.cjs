@@ -74,6 +74,7 @@ module.exports = function createHostSettings({
   let panelShadow = null;
   let panelStyleEl = null;
   let workspaceBarEl = null;
+  let dragStripEl = null;
   let dashWrapEl = null;
   let dashFrameEl = null;
   let dashFrameSrc = '';
@@ -122,6 +123,11 @@ module.exports = function createHostSettings({
 
   const navLabelText = () => `agy ${t('workspaceTabDashboard')}`;
   const readLocationPath = () => (typeof win?.location?.pathname === 'string' ? win.location.pathname : '');
+  const isWindowsHost = () => {
+    const ua = String(win?.navigator?.userAgent || '');
+    const plat = String(win?.navigator?.platform || '');
+    return /Win/i.test(ua) || /Win/i.test(plat);
+  };
 
   function ensureGlobalStyle() {
     if (!doc?.head || doc.getElementById?.(STYLE_ID)) return;
@@ -315,19 +321,22 @@ module.exports = function createHostSettings({
       theme?.shadowCss?.() || '',
       ':host{display:flex;flex-direction:column;height:100%;overflow:hidden;color-scheme:var(--pulse-scheme,dark);font-family:var(--pulse-font,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif);color:var(--pulse-foreground,#e1e3e7);font-size:13px;line-height:1.45;}',
       '*{box-sizing:border-box;}button,input{font:inherit;}button{cursor:pointer;}',
-      '.hs-workspace-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px 56px 8px 20px;border-bottom:1px solid var(--pulse-separator,rgba(255,255,255,.1));background:var(--pulse-background,transparent);flex:none;}',
+      '.hs-workspace-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;padding:8px max(var(--hs-titlebar-right-inset,56px),calc(100vw - env(titlebar-area-x,0px) - env(titlebar-area-width,100vw) + 16px)) 8px 20px;border-bottom:1px solid var(--pulse-separator,rgba(255,255,255,.1));background:var(--pulse-background,transparent);flex:none;-webkit-app-region:drag;app-region:drag;user-select:none;}',
+      ':host([data-ag-pulse-platform="win32"]) .hs-workspace-bar{--hs-titlebar-right-inset:148px;}',
       '.hs-workspace-bar[hidden]{display:none !important;}',
-      '.hs-workspace-tabs{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:9px;background:var(--pulse-control,#383b3f);border:1px solid var(--pulse-separator,rgba(255,255,255,.08));}',
-      '.hs-workspace-tab{border:0;border-radius:7px;padding:5px 12px;background:transparent;color:var(--pulse-control-text,#c2c7d1);font-size:12px;font-weight:500;line-height:1.25;}',
+      '.hs-workspace-tabs{display:inline-flex;align-items:center;gap:2px;padding:2px;border-radius:9px;background:var(--pulse-control,#383b3f);border:1px solid var(--pulse-separator,rgba(255,255,255,.08));-webkit-app-region:no-drag;app-region:no-drag;}',
+      '.hs-workspace-tab{border:0;border-radius:7px;padding:5px 12px;background:transparent;color:var(--pulse-control-text,#c2c7d1);font-size:12px;font-weight:500;line-height:1.25;-webkit-app-region:no-drag;app-region:no-drag;}',
       '.hs-workspace-tab:hover{color:var(--pulse-foreground,#e1e3e7);}',
       '.hs-workspace-tab[aria-selected="true"]{background:var(--pulse-selected,#444950);color:var(--pulse-foreground,#e1e3e7);font-weight:600;}',
+      '.hs-drag-strip{height:36px;flex:none;-webkit-app-region:drag;app-region:drag;user-select:none;}',
+      '.hs-drag-strip[hidden]{display:none !important;}',
       '.hs-dash-wrap{flex:1;min-height:0;display:flex;flex-direction:column;}',
       '.hs-dash-wrap[hidden]{display:none !important;}',
       '.hs-dash-frame{width:100%;height:100%;border:0;flex:1;min-height:0;background:transparent;}',
       '.hs-settings-scroll{flex:1;min-height:0;overflow-y:auto;}',
       '.hs-settings-scroll[hidden]{display:none !important;}',
       '.hs-root{max-width:720px;margin:0 auto;padding:28px 28px 36px;display:flex;flex-direction:column;gap:16px;}',
-      '.hs-settings-scroll[data-solo="true"] .hs-root{padding-top:48px;}',
+      '.hs-settings-scroll[data-solo="true"] .hs-root{padding-top:12px;}',
       '.hs-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding-bottom:12px;border-bottom:1px solid var(--pulse-separator,rgba(255,255,255,.1));}',
       '.hs-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}',
       '.hs-title{margin:0;font-size:17px;font-weight:600;color:var(--pulse-foreground,#e1e3e7);}',
@@ -800,12 +809,19 @@ module.exports = function createHostSettings({
     panelHost.setAttribute('data-pulse-widget', 'true');
     panelHost.setAttribute('data-ag-i18n-ignore', 'true');
     panelHost.setAttribute('translate', 'no');
+    if (isWindowsHost()) panelHost.setAttribute('data-ag-pulse-platform', 'win32');
     panelHost.hidden = !active;
     mountedContentPane.appendChild(panelHost);
 
     workspaceBarEl = doc.createElement('div');
     workspaceBarEl.className = 'hs-workspace-bar';
     workspaceBarEl.hidden = true;
+
+    dragStripEl = doc.createElement('div');
+    dragStripEl.className = 'hs-drag-strip';
+    dragStripEl.setAttribute('data-ag-pulse-drag-strip', 'true');
+    dragStripEl.setAttribute('aria-hidden', 'true');
+    dragStripEl.hidden = true;
 
     dashWrapEl = doc.createElement('div');
     dashWrapEl.className = 'hs-dash-wrap';
@@ -837,11 +853,13 @@ module.exports = function createHostSettings({
       panelStyleEl.textContent = panelCss();
       panelShadow.appendChild(panelStyleEl);
       panelShadow.appendChild(workspaceBarEl);
+      panelShadow.appendChild(dragStripEl);
       panelShadow.appendChild(dashWrapEl);
       panelShadow.appendChild(settingsScrollEl);
     } else {
       panelShadow = null;
       panelHost.appendChild(workspaceBarEl);
+      panelHost.appendChild(dragStripEl);
       panelHost.appendChild(dashWrapEl);
       panelHost.appendChild(settingsScrollEl);
     }
@@ -926,6 +944,9 @@ module.exports = function createHostSettings({
           for (const child of nodes) workspaceBarEl.appendChild(child);
         }
       }
+    }
+    if (dragStripEl) {
+      dragStripEl.hidden = showTabs;
     }
     if (dashWrapEl) {
       const showDash = effectiveTab === 'dashboard';
@@ -2928,6 +2949,7 @@ module.exports = function createHostSettings({
     panelShadow = null;
     panelStyleEl = null;
     workspaceBarEl = null;
+    dragStripEl = null;
     dashWrapEl = null;
     dashFrameEl = null;
     dashFrameSrc = '';

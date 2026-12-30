@@ -517,6 +517,33 @@ try {
   const settingsTab = panel.locator('[data-workspace-tab="settings"]');
   const dashFrame = panel.locator('[data-ag-pulse-dashboard-frame="true"]');
   await dashFrame.waitFor({ state: 'visible' });
+  const dragChrome = await page.evaluate(() => {
+    const host = document.querySelector('[data-ag-pulse-settings-panel="true"]');
+    const sr = host?.shadowRoot;
+    const bar = sr?.querySelector('.hs-workspace-bar');
+    const tabs = sr?.querySelector('.hs-workspace-tabs');
+    const tab = sr?.querySelector('.hs-workspace-tab');
+    const strip = sr?.querySelector('[data-ag-pulse-drag-strip="true"]');
+    const css = sr?.querySelector('style')?.textContent || '';
+    return {
+      barVisible: Boolean(bar && !bar.hidden),
+      stripHidden: Boolean(strip && strip.hidden),
+      barDragCss: /\.hs-workspace-bar\{[^}]*-webkit-app-region:drag;app-region:drag;/.test(css),
+      tabsNoDragCss: /\.hs-workspace-tabs\{[^}]*-webkit-app-region:no-drag;app-region:no-drag;/.test(css),
+      tabNoDragCss: /\.hs-workspace-tab\{[^}]*-webkit-app-region:no-drag;app-region:no-drag;/.test(css),
+      stripDragCss: /\.hs-drag-strip\{[^}]*-webkit-app-region:drag;app-region:drag;/.test(css),
+      tabsPresent: Boolean(tabs && tab),
+    };
+  });
+  assert.deepEqual(dragChrome, {
+    barVisible: true,
+    stripHidden: true,
+    barDragCss: true,
+    tabsNoDragCss: true,
+    tabNoDragCss: true,
+    stripDragCss: true,
+    tabsPresent: true,
+  });
   const frameBox = await dashFrame.boundingBox();
   assert.ok(frameBox && frameBox.width > 400 && frameBox.height > 300, 'embedded dashboard iframe must fill workspace pane');
   assert.equal(await dashTab.getAttribute('aria-selected'), 'true');

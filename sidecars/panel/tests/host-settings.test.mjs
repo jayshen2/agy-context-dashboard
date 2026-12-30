@@ -1678,3 +1678,96 @@ test('host account dates and relative ages use each registered locale, including
 });
 
 function docNavLabel(doc) { return doc.querySelector('.ag-pulse-sidebar-nav-label').textContent; }
+
+test('workspace top bar and solo drag strip preserve frameless window dragging and Windows titlebar control inset', async t => {
+  const runCase = async ({ userAgent, platform }) => {
+    const { doc, win, MO, El } = createMinimalDom();
+    win.top = win;
+    win.navigator = { userAgent, platform };
+    win.location = { pathname: '/c/11111111-2222-3333-4444-555555555555', origin: 'https://127.0.0.1:50872' };
+    const ctrls = makeControllers();
+    t.after(() => ctrls.dispose());
+    ctrls.accountsTab.choose(false);
+
+    const origCreate = doc.createElement.bind(doc);
+    doc.createElement = tag => {
+      const node = origCreate(tag);
+      if (tag === 'div') {
+        node.attachShadow = () => {
+          const sr = new El('shadow-root');
+          node.shadowRoot = sr;
+          return sr;
+        };
+      }
+      return node;
+    };
+
+    const split = new El('div');
+    split.setAttribute('data-testid', 'sidebar-split');
+    const sidebar = new El('div');
+    sidebar.setAttribute('role', 'navigation');
+    const navItems = new El('div');
+    navItems.setAttribute('data-testid', 'sidebar-navigation-items');
+    const navCustomizations = new El('a');
+    navCustomizations.setAttribute('href', '/customizations');
+    navItems.appendChild(navCustomizations);
+    sidebar.appendChild(navItems);
+    const contentPane = new El('div');
+    contentPane.appendChild(new El('div'));
+    split.appendChild(sidebar);
+    split.appendChild(contentPane);
+    doc.body.appendChild(split);
+
+    const hs = createHostSettings({
+      ...ctrls,
+      panelUrl: 'plugin://antigravity-pulse--panel-51975/?token=abc123',
+      version: '1.0.41',
+      document: doc,
+      window: win,
+      MutationObserver: MO,
+    });
+    t.after(() => hs.dispose());
+
+    navItems.querySelector('[data-testid="sidebar-nav-item-antigravity-pulse"]').click();
+    const panelHost = contentPane.querySelector('[data-ag-pulse-settings-panel="true"]');
+    const sr = panelHost.shadowRoot;
+    assert.ok(sr, 'panel mounts into Shadow DOM');
+    const styleNode = sr.children.find(c => c.tagName === 'STYLE');
+    assert.ok(styleNode, 'shadow root injects panel stylesheet');
+    const css = styleNode.textContent;
+    const workspaceBar = sr.querySelector('.hs-workspace-bar');
+    const dragStrip = sr.querySelector('[data-ag-pulse-drag-strip="true"]');
+
+    // Tabbed mode: workspace bar is visible & draggable; tabs remain no-drag; solo drag strip stays hidden
+    assert.equal(workspaceBar.hidden, false);
+    assert.equal(dragStrip.hidden, true);
+    assert.match(css, /\.hs-workspace-bar\{[^}]*-webkit-app-region:drag;app-region:drag;/);
+    assert.match(css, /\.hs-workspace-tabs\{[^}]*-webkit-app-region:no-drag;app-region:no-drag;/);
+    assert.match(css, /\.hs-workspace-tab\{[^}]*-webkit-app-region:no-drag;app-region:no-drag;/);
+    assert.match(css, /\.hs-drag-strip\{[^}]*-webkit-app-region:drag;app-region:drag;/);
+    assert.match(css, /:host\(\[data-ag-pulse-platform="win32"\]\)\s*\.hs-workspace-bar\{--hs-titlebar-right-inset:148px;\}/);
+    assert.match(css, /env\(titlebar-area-x,0px\)/);
+
+    // Switch to solo settings mode: workspace bar hides and solo drag strip becomes visible
+    sr.querySelector('[data-workspace-tab="settings"]').click();
+    sr.querySelector('[data-sidebar-dashboard-choice="false"]').click();
+    await new Promise(r => setTimeout(r, 10));
+    hs.sync();
+    assert.equal(workspaceBar.hidden, true);
+    assert.equal(dragStrip.hidden, false);
+
+    return panelHost;
+  };
+
+  const winPanel = await runCase({
+    userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36',
+    platform: 'Win32',
+  });
+  assert.equal(winPanel.getAttribute('data-ag-pulse-platform'), 'win32');
+
+  const macPanel = await runCase({
+    userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36',
+    platform: 'MacIntel',
+  });
+  assert.equal(macPanel.getAttribute('data-ag-pulse-platform'), null);
+});
