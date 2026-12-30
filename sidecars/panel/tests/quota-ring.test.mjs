@@ -139,7 +139,7 @@ test('composer strip swaps the cache rate for the quota ring and keeps the detai
   assert.ok(widget.includes("[data-quota-level=warn] .ring-arc{stroke:var(--pulse-warning)}")&&widget.includes("[data-quota-level=danger] .ring-arc{stroke:var(--pulse-danger)}"),'Alert thresholds share the plugin color variables');
   assert.ok(widget.includes('aria-controls="quota-card"')&&widget.includes('id="quota-card"'),'The quota chip opens its dedicated quota card');
   assert.ok(widget.includes("t('quotaRingTitle')")&&widget.includes("t('remaining')"),'Tooltip and aria label state the remaining semantics');
-  assert.ok(widget.includes("['speed','cache','quota','context']"),'Density motion knows the new chip order');
+  assert.ok(widget.includes("['speed','cache','quota','context','compaction']"),'Density motion knows the new chip order');
 });
 
 test('host preference bridges forward the quota display key to the store',async()=>{

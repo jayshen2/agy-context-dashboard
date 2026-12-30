@@ -23,6 +23,8 @@ const snapshot = () => ({
     conversationId: cid,
     rounds: 18,
     steps: 76,
+    stepBreakdown: { user: 18, planner: 20, tool: 36, compaction: 2, other: 0 },
+    transcriptStats: { status: 'ready', compactionMarkers: 2 },
     tps: 120.5,
     e2eTps: 80.2,
     latestTps: 125.4,
@@ -92,7 +94,7 @@ try {
     assert.equal(prefs[key], value, `preference ${key} should become ${JSON.stringify(value)}`);
   };
 
-  assert.deepEqual(await chipOrder(), ['speed', 'cache', 'quota', 'context']);
+  assert.deepEqual(await chipOrder(), ['speed', 'cache', 'quota', 'context', 'compaction']);
   assert.deepEqual(await visibleChips(), ['speed', 'cache', 'quota', 'context']);
   assert.equal(await s.getAttribute('data-quota-left'), null, 'quota ring stays in the right-side bar by default');
   assert.equal(await page.locator('[data-ag-pulse-quota-left]').count(), 0, 'default mount does not create the left quota host');
@@ -225,10 +227,27 @@ try {
   await s.locator('[data-ctx-chip-mode=rounds]').click();
   await s.locator('#context-rounds').waitFor({ state: 'visible' });
 
-  // Move 'context' up one slot -> ['speed', 'cache', 'context', 'quota']
+  // Move 'context' up one slot -> ['speed', 'cache', 'context', 'quota', 'compaction']
   await s.locator('[data-bar-row="context"] [data-bar-move="-1"]').click();
-  assert.deepEqual(await chipOrder(), ['speed', 'cache', 'context', 'quota']);
-  assert.deepEqual(prefs.barOrder, ['speed', 'cache', 'context', 'quota']);
+  assert.deepEqual(await chipOrder(), ['speed', 'cache', 'context', 'quota', 'compaction']);
+  assert.deepEqual(prefs.barOrder, ['speed', 'cache', 'context', 'quota', 'compaction']);
+
+  // Enable opt-in compaction chip from Settings -> appears on inline bar and opens its detail card
+  assert.equal(await s.locator('[data-bar-row="compaction"] .bar-switch').getAttribute('aria-checked'), 'false');
+  await s.locator('[data-bar-row="compaction"] .bar-switch').click();
+  assert.equal(await s.locator('[data-bar-row="compaction"] .bar-switch').getAttribute('aria-checked'), 'true');
+  assert.deepEqual(await visibleChips(), ['speed', 'cache', 'context', 'quota', 'compaction']);
+  assert.equal(await s.locator('#compaction-count').textContent(), '2 次');
+  await s.locator('#pulse-settings-close').click();
+  await s.locator('[data-card="compaction"]').click();
+  await s.locator('#compaction-card').waitFor({ state: 'visible' });
+  assert.equal(await s.locator('#compaction-card-count').textContent(), '压缩 2 次');
+  await s.locator('#compaction-open-context-btn').click();
+  await s.locator('#context-card').waitFor({ state: 'visible' });
+  await s.locator('#pulse-settings-toggle').click();
+  await s.locator('#pulse-settings-dialog').waitFor({ state: 'visible' });
+  await s.locator('[data-bar-row="compaction"] .bar-switch').click();
+  assert.deepEqual(await visibleChips(), ['speed', 'cache', 'context', 'quota']);
 
   // Hide speed, cache, quota -> context stays visible and its switch becomes disabled (>= 1 guard)
   for (const id of ['speed', 'cache', 'quota']) {
@@ -265,7 +284,7 @@ try {
     const quota = bar?.shadowRoot?.querySelector('.bar > [data-card="quota"]');
     return bar?.dataset.quotaLeft !== 'true' && !document.querySelector('[data-ag-pulse-quota-left]') && quota && getComputedStyle(quota).display !== 'none';
   });
-  assert.deepEqual(await chipOrder(), ['speed', 'cache', 'quota', 'context']);
+  assert.deepEqual(await chipOrder(), ['speed', 'cache', 'quota', 'context', 'compaction']);
   assert.deepEqual(await visibleChips(), ['speed', 'cache', 'quota', 'context']);
   assert.deepEqual(prefs.barColors, {});
   assert.equal(prefs.themeMode, 'auto');
