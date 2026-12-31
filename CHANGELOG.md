@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.43 — 2026-12-31
+
+- **Optional Compactions module in the status bar ([#401](https://github.com/wycocoyu/agy-context-dashboard/pull/401), thanks [@jayshen2](https://github.com/jayshen2)) (`compat/{inline-widget.cjs,host-settings.cjs,i18n.cjs,preferences.mjs}`, `compat/locales/*.json`)**: Shows how many times the current conversation's context has been compacted, with a popover offering context usage, a `/compact` button and a shortcut to context details. Hidden by default, turn it on under Status Bar Modules (all 12 languages). The layout preference stays readable by older releases, and the existing context card keeps its previous compaction count source.
+
 ## 1.0.42 — 2026-12-30
 
 - **Restore window dragging from the dashboard top bar ([#398](https://github.com/wycocoyu/agy-context-dashboard/pull/398), thanks [@jayshen2](https://github.com/jayshen2)) (`compat/host-settings.cjs`, `sidecars/panel/tests/host-settings.test.mjs`, `tools/check-host-settings-ui.mjs`)**: With `agy Dashboard` open from the left sidebar, the panel covered the host's draggable titlebar, so the window could not be moved from the top. The workspace tab bar is now a drag region (tabs stay clickable), single-page settings mode gets a 36px top drag strip, and on Windows extra right padding keeps the version badge clear of the window control buttons.
