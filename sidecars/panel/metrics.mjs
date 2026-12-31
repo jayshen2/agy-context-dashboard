@@ -31,6 +31,85 @@ const isCompactionStepRecord=step=>{
   return /COMPACTION|CONTEXT_COMPACTION/.test(typeText)||
     (/CHECKPOINT/.test(typeText)&&(Boolean(step?.checkpoint)||/^\s*(?:\[?context (?:summary|compaction)\]?|conversation (?:summary|checkpoint)|checkpoint summary|# Resuming from a compaction|<CONTEXT_SUMMARY>)/i.test(step?.content?.prefix||step?.checkpoint?.sessionSummary||'')));
 };
+const DEFAULT_POST_COMPACTION_BASE_TOKENS=21000;
+const DEFAULT_POST_COMPACTION_SUMMARY_TOKENS=4000;
+const MAX_FIRST_REQUEST_BASE_TOKENS=48000;
+const SYSTEM_OVERHEAD_ABOVE_CUSTOMIZATION=14000;
+const MAX_FIRST_REQUEST_OVERHEAD_ABOVE_CUSTOMIZATION=25000;
+const compactionSummaryTokens=step=>{
+  const mu=step?.metadata?.modelUsage;
+  if(mu&&typeof mu==='object'){
+    const resp=tokenCount(mu.responseOutputTokens);
+    if(resp!==null&&resp>0)return resp;
+    const out=tokenCount(mu.outputTokens);
+    if(out!==null&&out>0){
+      const think=tokenCount(mu.thinkingOutputTokens);
+      return think!==null&&out>think?out-think:out;
+    }
+  }
+  if(typeof step?.checkpoint?.sessionSummary==='string'&&step.checkpoint.sessionSummary.trim()){
+    const est=estimateTextTokens(step.checkpoint.sessionSummary);
+    if(est>0)return est;
+  }
+  const contentTok=tokenCount(step?.content?.tokens);
+  return contentTok!==null&&contentTok>0?contentTok:null;
+};
+export function estimatePostCompactionTokens({ preCompactionTokens = null, hostUsage = null, tokenBase = null, firstRequestInputTokens = null, summaryTokens = null } = {}) {
+  const pre = tokenCount(preCompactionTokens);
+  const explicitSummary = tokenCount(summaryTokens);
+  const effectiveSummary = explicitSummary !== null && explicitSummary > 0
+    ? explicitSummary
+    : (pre !== null && pre > 0 ? Math.min(DEFAULT_POST_COMPACTION_SUMMARY_TOKENS, Math.max(500, Math.round(pre * 0.05))) : 0);
+  let staticHostTokens = 0;
+  if (Array.isArray(hostUsage?.groups) && hostUsage.groups.length) {
+    for (const g of hostUsage.groups) {
+      if (!g || g.id === 'chatMessages' || g.id === 'compactionSummary') continue;
+      const n = tokenCount(g.tokens);
+      if (n !== null && n > 0) staticHostTokens += n;
+    }
+  }
+  const customTok = tokenCount(tokenBase?.totalTokens);
+  const firstIn = tokenCount(firstRequestInputTokens);
+  let baseTokens;
+  if (staticHostTokens > 0) {
+    baseTokens = staticHostTokens;
+  } else if (customTok !== null && customTok > 0) {
+    if (firstIn !== null && firstIn > 0) {
+      baseTokens = Math.min(firstIn, customTok + MAX_FIRST_REQUEST_OVERHEAD_ABOVE_CUSTOMIZATION);
+    } else {
+      baseTokens = customTok + SYSTEM_OVERHEAD_ABOVE_CUSTOMIZATION;
+    }
+  } else if (firstIn !== null && firstIn > 0) {
+    baseTokens = Math.min(firstIn, MAX_FIRST_REQUEST_BASE_TOKENS);
+  } else {
+    baseTokens = DEFAULT_POST_COMPACTION_BASE_TOKENS;
+  }
+  let usedTokens = Math.max(0, Math.round(baseTokens + effectiveSummary));
+  if (pre !== null && pre > 0) usedTokens = Math.min(pre, usedTokens);
+  return { usedTokens, baseTokens: Math.round(baseTokens), summaryTokens: Math.round(effectiveSummary) };
+}
+export function isStaleHostUsageAfterCompaction(hostUsage, compactionEstimate) {
+  if (!hostUsage || !compactionEstimate) return false;
+  if (Array.isArray(hostUsage.groups) && hostUsage.groups.some(g => g?.id === 'compactionSummary' && (tokenCount(g.tokens) ?? 0) > 0)) {
+    return false;
+  }
+  const compStep = tokenCount(compactionEstimate.stepIndex);
+  const hostLastStep = tokenCount(hostUsage.lastStepIndex);
+  if (compStep !== null && hostLastStep !== null) {
+    return hostLastStep < compStep;
+  }
+  const pre = tokenCount(compactionEstimate.preCompactionTokens);
+  const hostUsed = tokenCount(hostUsage.usedTokens);
+  const compGen = tokenCount(compactionEstimate.lastChatGenIndex);
+  const hostGen = tokenCount(hostUsage.generatorMetadataIndex);
+  if (compGen !== null && hostGen !== null && pre !== null && pre > 0 && hostUsed !== null) {
+    return hostGen <= compGen && hostUsed >= pre * 0.85;
+  }
+  if (pre !== null && pre > 0 && hostUsed !== null) {
+    return hostUsed >= pre * 0.85;
+  }
+  return false;
+}
 const hasPlanReviewMarker=step=>{
   if(!/USER_INPUT|SYSTEM_MESSAGE/.test(String(step?.type||'')))return false;
   const fields=[step?.userInput?.text,step?.userInput?.userResponse,step?.systemMessage?.message,step?.systemMessage?.text,step?.content,step?.text,
@@ -216,7 +295,7 @@ export function trajectoryMetrics(response, storage = null, options = null) {
   const stepTurns = new Int32Array(steps.length);
   const orchTurns = new Set();
   let curPhase = 0, curTurn = 0, phaseSwitchCount = 0, hasExitPlanMode = false, hasEnterPlanMode = false, stepIdx = 0;
-  let lastCompactionIdx = -1, compactingInProgress = false;
+  let lastCompactionIdx = -1, lastCompactionStep = null, compactionCount = 0, compactingInProgress = false;
   for (const s of steps) {
     const typeText = String(s?.type || '');
     const isUser = /USER_INPUT/.test(typeText);
@@ -225,6 +304,8 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     const isEnterPlan = isEnterPlanModeStep(s);
     if (isCompactionStepRecord(s)) {
       lastCompactionIdx = stepIdx;
+      lastCompactionStep = s;
+      compactionCount++;
       if (/RUNNING/.test(String(s?.status || ''))) compactingInProgress = true;
     }
     if (isExitPlan) {
@@ -330,11 +411,16 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     plannerIntervals: idx >= turnWindowStart ? [] : null,
   }));
   const stepGenEndMs = new Float64Array(steps.length).fill(NaN);
-  let lastSettledContext = null, lastChatStepIdx = -1;
+  let lastSettledContext = null, lastChatStepIdx = -1, lastChatGenIdx = -1, lastChatHasStepIndices = false, firstRequestInputTokens = null;
   for (const [index, generator] of generators.entries()) {
     const chat = generator.chatModel;
-    if (chat && Array.isArray(generator.stepIndices)) {
-      for (const si of generator.stepIndices) if (Number.isInteger(si) && si > lastChatStepIdx) lastChatStepIdx = si;
+    if (chat) {
+      lastChatGenIdx = index;
+      const validStepIndices = Array.isArray(generator.stepIndices)
+        ? generator.stepIndices.filter(si => Number.isInteger(si) && si >= 0)
+        : [];
+      lastChatHasStepIndices = validStepIndices.length > 0;
+      for (const si of validStepIndices) if (si > lastChatStepIdx) lastChatStepIdx = si;
     }
     const chatCwm = chat?.chatStartMetadata?.contextWindowMetadata;
     const chatMax = tokenCount(chatCwm?.maxContextTokens);
@@ -438,6 +524,7 @@ export function trajectoryMetrics(response, storage = null, options = null) {
       byModel.set(bucketKey, row);
     }
     const reqUncached = input ?? 0, reqRead = read ?? 0, reqWrite = write ?? 0, reqInput = reqUncached + reqRead + reqWrite, reqOutput = output ?? 0, reqThinking = thinking ?? 0;
+    if (firstRequestInputTokens === null && reqInput > 0) firstRequestInputTokens = reqInput;
     row.requests++;
     row.uncachedTokens += reqUncached;
     row.cachedTokens += reqRead;
@@ -737,7 +824,8 @@ export function trajectoryMetrics(response, storage = null, options = null) {
     ? 'compacting'
     : (lastCompactionIdx >= 0 && lastCompactionIdx > lastChatStepIdx ? 'compacted' : 'idle');
   const stripBuiltInExecTagFinal = isSwarmOrSubagent && !(hasPlanModeTransition || hasBuiltInPlanner);
-  const contextValue = (() => {
+  let lastChatAlreadyPostCompaction = false;
+  let contextValue = (() => {
     const lastCwm = lastChat?.chatStartMetadata?.contextWindowMetadata;
     if (!lastCwm || typeof lastCwm !== 'object' || Array.isArray(lastCwm)) return null;
     const lastMax = tokenCount(lastCwm.maxContextTokens);
@@ -760,11 +848,37 @@ export function trajectoryMetrics(response, storage = null, options = null) {
       const carried = tokenCount(lastSettledContext.usedTokens + Math.max(0, lastEst - lastSettledContext.cwmEst));
       return contextMetrics({ estimatedTokensUsed: carried ?? lastEst, maxContextTokens: lastMax }, { model: lastModelFmt, sampledAt, estimated: true });
     }
+    if (!lastChatHasStepIndices && lastSettled === null && lastSettledContext && lastSettledContext.cwmEst !== null &&
+        lastEst !== null && lastEst < lastSettledContext.cwmEst * 0.5) {
+      lastChatAlreadyPostCompaction = true;
+    }
     return contextMetrics(lastCwm, { model: lastModelFmt, sampledAt, estimated: true });
   })();
+  let compactionEstimate = null;
+  if (compactionState === 'compacted' && !lastChatAlreadyPostCompaction && contextValue && contextValue.usedTokens > 0) {
+    const summaryTokens = compactionSummaryTokens(lastCompactionStep);
+    compactionEstimate = {
+      stepIndex: lastCompactionIdx,
+      lastChatGenIndex: lastChatGenIdx >= 0 ? lastChatGenIdx : null,
+      preCompactionTokens: contextValue.usedTokens,
+      firstRequestInputTokens,
+      summaryTokens,
+    };
+    const est = estimatePostCompactionTokens({
+      preCompactionTokens: contextValue.usedTokens,
+      firstRequestInputTokens,
+      summaryTokens,
+    });
+    const compactedAt = lastCompactionStep?.metadata?.completedAt || lastCompactionStep?.metadata?.createdAt || contextValue.sampledAt;
+    contextValue = contextMetrics(
+      { estimatedTokensUsed: est.usedTokens, maxContextTokens: contextValue.maxTokens },
+      { model: contextValue.model, sampledAt: compactedAt, estimated: true },
+    ) || contextValue;
+  }
   const totalStepsCount = Number(response.numTotalSteps ?? steps.length);
   return {
-    source: 'Antigravity request metadata', status: response.status || null, compactionState,
+    source: 'Antigravity request metadata', status: response.status || null, compactionState, compactionCount,
+    ...(compactionEstimate ? { compactionEstimate } : {}),
     conversationId: trajectory.cascadeId || null,
     steps: totalStepsCount, rounds, stepBreakdown,
     requests: ids.size, measuredRequests: acceptedCount, missingTiming, excludedTiming, rateWarnings, timingReasons, rateVersion: RATE_VERSION, counts,
