@@ -215,24 +215,24 @@ test('5. readHostTheme, readHostOrchestrator, and PreferencesStore stat-cache, c
   await writeFile(prefFile, JSON.stringify({
     schema: 1,
     language: 'en',
-    barOrder: ['speed', 'cache', 'quota', 'context'],
+    barOrder: ['speed', 'cache', 'quota', 'context', 'compaction'],
     revision: 1,
   }));
   const p1 = await store.get();
   p1.barOrder.push('tampered');
   const p2 = await store.get();
-  assert.deepEqual(p2.barOrder, ['speed', 'cache', 'quota', 'context']);
+  assert.deepEqual(p2.barOrder, ['speed', 'cache', 'quota', 'context', 'compaction']);
 
   await new Promise(r => setTimeout(r, 15));
   await writeFile(prefFile, JSON.stringify({
     schema: 1,
     language: 'zh-CN',
-    barOrder: ['quota', 'speed', 'cache', 'context'],
+    barOrder: ['quota', 'speed', 'cache', 'context', 'compaction'],
     revision: 2,
   }));
   const p3 = await store.get();
   assert.equal(p3.language, 'zh-CN');
-  assert.deepEqual(p3.barOrder, ['quota', 'speed', 'cache', 'context']);
+  assert.deepEqual(p3.barOrder, ['quota', 'speed', 'cache', 'context', 'compaction']);
 });
 
 test('6. RuntimeUi setHealth throttles repeated integration-state writes to 10s and backs off ENOENT up to 30s', async t => {

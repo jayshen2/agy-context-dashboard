@@ -54,7 +54,7 @@ module.exports = function createHostSettings({
   const NAV_TEST_ID = 'sidebar-nav-item-antigravity-pulse';
   const PANEL_PLUGIN_URL_PREFIX = 'plugin://antigravity-pulse--panel-';
   const PRESET_SWATCHES = ['#315fc4', '#0284c7', '#7c3aed', '#16a34a', '#d97706', '#d97757'];
-  const CHIP_NAMES = { speed: 'barChipSpeed', cache: 'barChipCache', quota: 'barChipQuota', context: 'barChipContext' };
+  const CHIP_NAMES = { speed: 'barChipSpeed', cache: 'barChipCache', quota: 'barChipQuota', context: 'barChipContext', compaction: 'barChipCompaction' };
   const VALID_PANEL_THEMES = ['host', 'tokyo-night', 'catppuccin', 'nord', 'warm-paper', 'matcha'];
   const VALID_WALLPAPER_PRESETS = ['aurora', 'dawn', 'nebula', 'paper-grain'];
   const BAR_COLOR_KEYS = ['speed', 'token', 'quota', 'context', 'cacheHit', 'cacheHitHigh', 'cacheHitMid', 'cacheHitLow', 'cacheHitCold'];
@@ -1896,8 +1896,8 @@ module.exports = function createHostSettings({
     if (accountsVisibleHere && isAccountSwitcherEnabled() && typeof accounts === 'function' && !accountState.loaded && !accountState.loading) {
       void loadAccounts({ skipInitialRender: true });
     }
-    const order = barPrefs?.order || ['speed', 'cache', 'quota', 'context'];
-    const hiddenArr = barPrefs?.hidden || [];
+    const order = barPrefs?.order || ['speed', 'cache', 'quota', 'context', 'compaction'];
+    const hiddenArr = barPrefs?.hidden || ['compaction'];
     const hiddenSet = new Set(hiddenArr);
     const ctxMode = barPrefs?.contextChipMode || 'rounds';
     const colors = barColorsPref?.colors || {};

@@ -452,7 +452,7 @@ module.exports = function installAgPulseInlineWidget() {
     allowNested:window.__agPulseAllowNested===true,
   }):null;
   void preferences.ready.then(()=>{if(disposed)return;guideReady=!preferences.error;hostSettings?.sync();scheduleLayout();});
-  const icon=(name)=>({cache:'<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0"/>',five:'<circle cx="8" cy="8" r="5.6"/><path d="M8 4.7v3.6l2.3 1.4"/>',week:'<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M5 2v3m6-3v3M3 7h10"/>'}[name]);
+  const icon=(name)=>({cache:'<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v8c0 2 10 2 10 0V4M3 8c0 2 10 2 10 0"/>',five:'<circle cx="8" cy="8" r="5.6"/><path d="M8 4.7v3.6l2.3 1.4"/>',week:'<rect x="2.5" y="3.5" width="11" height="10" rx="2"/><path d="M5 2v3m6-3v3M3 7h10"/>',compaction:'<path d="M4.5 2.75 8 6.25 11.5 2.75M4.5 13.25 8 9.75 11.5 13.25M3 8h10"/>'}[name]);
   const svg=name=>`<svg viewBox="0 0 16 16" aria-hidden="true">${name==='context'?'<circle cx="8" cy="8" r="5.6"/><path d="M8 2.4V8l4.8 2.8"/>':icon(name)}</svg>`;
   const SVG_NS='http://www.w3.org/2000/svg';
   const svgEl=(tag,attrs={},children=[])=>{
@@ -1044,7 +1044,7 @@ module.exports = function installAgPulseInlineWidget() {
     densityMotion=motion;node.dataset.motion='density';
     if(spring)node.dataset.motionKind='spring';
     const play=(element,frames,options={})=>{const animation=element.animate(frames,{duration,easing:useSpring?densitySpringEase:densityEase,...options});motion.animations.push(animation);return animation;};
-    const chipOrder=['speed','cache','quota','context'];
+    const chipOrder=['speed','cache','quota','context','compaction'];
     const chipStartX=new Map();
     if(useSpring){
       for(const [el,piece]of previous.pieces){
@@ -1501,7 +1501,7 @@ module.exports = function installAgPulseInlineWidget() {
   // The explicit first-use action moves focus into language choices. Keep
   // that guided destination available until the user chooses or leaves it.
   const isRemoteFallback=()=>data?.remoteSession?.mode==='fallback';
-  const effectiveHiddenSet=()=>{if(isRemoteFallback())return new Set(['speed','cache','context']);const s=new Set(barPrefs.hidden);if(!quotaFetch.enabled&&s.size<3)s.add('quota');return s;};
+  const effectiveHiddenSet=()=>{if(isRemoteFallback())return new Set(['speed','cache','context','compaction']);const s=new Set(barPrefs.hidden);if(!quotaFetch.enabled&&s.size<barPrefs.order.length-1)s.add('quota');return s;};
   const footerHostCard=()=>{const hiddenSet=effectiveHiddenSet();if(!hiddenSet.has('context'))return 'context';const vis=barPrefs.order.filter(id=>!hiddenSet.has(id));return vis[vis.length-1]||'quota';};
   const cardEngaged=()=>Boolean(cardLanguagePicker?.isOpen()||root?.activeElement?.matches(':focus-visible')||leftRoot?.activeElement?.matches(':focus-visible')||(guideOpened&&!guideDismissed&&cardName===footerHostCard()&&root?.activeElement?.matches('[data-language-picker]'))||node?.matches(':hover')||(leftNode?.isConnected&&leftNode.matches(':hover'))||root?.querySelector('.card:not([hidden]):hover')||root?.querySelector('#composition-drilldown-popover:not([hidden]):hover')||root?.querySelector('#card-github-popover:not([hidden]):hover'));
   function cardVisibility(element,visible){
@@ -1603,13 +1603,13 @@ module.exports = function installAgPulseInlineWidget() {
     position();
     if(name==='live')renderLiveSessions();
     if(name==='quota')void hoverQuotaRefresh();
-    if(name==='context')contextDetailRefresh();
+    if(name==='context'||name==='compaction')contextDetailRefresh();
   }
   function hoverChip(name){
     if(cardName&&cardName!==name&&Date.now()<ignoreHoverUntil)return;
     clearTimeout(hoverTimer);
     if(name==='quota')void hoverQuotaRefresh();
-    if(name==='context')contextDetailRefresh();
+    if(name==='context'||name==='compaction')contextDetailRefresh();
     if(isWarm()){
       clearTimeout(openTimer);openTimer=null;
       show(name);
@@ -1944,6 +1944,10 @@ module.exports = function installAgPulseInlineWidget() {
       [data-card=context] #context-percent,[data-card=context] .context-label{color:var(--pulse-bar-context,inherit)}
       [data-card=context][data-alert=warning] #context-percent,[data-card=context][data-alert=warning] .context-label{color:var(--pulse-warning)}
       [data-card=context][data-alert=danger] #context-percent,[data-card=context][data-alert=danger] .context-label{color:var(--pulse-danger)}
+      [data-card=compaction][data-has-compactions=true] svg,[data-card=compaction][data-has-compactions=true] #compaction-count{color:var(--pulse-warning)}
+      [data-card=compaction][data-compacting=true] svg,[data-card=compaction][data-compacting=true] #compaction-count{color:var(--pulse-accent)}
+      @media(prefers-reduced-motion:no-preference){[data-card=compaction][data-compacting=true] svg{animation:speed-dot-breathe 1.4s ease-in-out infinite}}
+      .compaction-hero-row{display:flex;align-items:baseline;justify-content:space-between;flex-wrap:wrap;gap:4px 8px;min-width:0}#compaction-card-count{font-size:20px;font-weight:600;letter-spacing:-.02em;font-variant-numeric:tabular-nums;white-space:nowrap;flex:0 0 auto}#compaction-card-context{font-size:11px;color:var(--pulse-muted);font-variant-numeric:tabular-nums;white-space:nowrap}
       :host(.icons-only) .bar{gap:3px}:host(.narrow) .bar{gap:1px}
       .card{position:fixed;inset:auto;margin:0;z-index:2147483000;padding:11px 14px;border-radius:12px;background:var(--pulse-card);box-shadow:0 6px 20px var(--pulse-shadow);border:1px solid var(--pulse-border);color:var(--pulse-foreground);font-size:12px}.card::backdrop{background:transparent;pointer-events:none}.card[hidden]{display:none}dl{margin:0}dl>[hidden]{display:none}
       .heading{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:8px;margin-bottom:7px;border-bottom:1px solid var(--pulse-separator);font-weight:600;font-size:11px}.heading>span{display:flex;align-items:center;gap:6px}.hero-label{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:500;color:var(--pulse-muted)}.tag{font-size:11px;font-weight:400;color:var(--pulse-muted);white-space:nowrap}.heading .tag{max-width:52%;overflow:hidden;text-overflow:ellipsis}.tag:empty{display:none}
@@ -1966,7 +1970,7 @@ module.exports = function installAgPulseInlineWidget() {
       @media(prefers-reduced-motion:reduce){.refresh[aria-busy=true] svg{animation:none;opacity:.65}}
       .reset{color:var(--pulse-emphasis)}.rounds,.group,.dot.live{display:none}.chip[hidden]{display:none}
       [data-card=context][data-ctx-mode=rounds][data-has-rounds=true] .context-label,[data-card=context][data-ctx-mode=compact] .context-label{display:none}.context-rounds{font-variant-numeric:tabular-nums;white-space:nowrap}.context-rounds[hidden]{display:none}
-      :host(.compact) .countdown{display:none}:host(.narrow) .cache-total,:host(.narrow) .chip svg,:host(.narrow) .context-label{display:none}:host(.narrow) .chip{padding:2px 3px;font-size:11px}:host(.narrow) .bar{gap:1px}:host(.narrow) [data-card=quota] .quota-text{display:none}:host(.narrow) [data-card=quota] svg,:host(.narrow) [data-card=cache] svg:first-child{display:block}
+      :host(.compact) .countdown{display:none}:host(.narrow) .cache-total,:host(.narrow) .chip svg,:host(.narrow) .context-label{display:none}:host(.narrow) .chip{padding:2px 3px;font-size:11px}:host(.narrow) .bar{gap:1px}:host(.narrow) [data-card=quota] .quota-text{display:none}:host(.narrow) [data-card=quota] svg,:host(.narrow) [data-card=cache] svg:first-child,:host(.narrow) [data-card=compaction] svg{display:block}
       .cache-hit{font-variant-numeric:tabular-nums;font-weight:600;--pulse-hit-high:var(--pulse-bar-cacheHit,var(--pulse-accent));color:var(--pulse-hit-high)}.cache-hit[hidden]{display:none}:host([data-cache-hit-tone=semantic]) .cache-hit{--pulse-hit-high:var(--pulse-bar-cacheHit,var(--pulse-success,var(--pulse-accent)))}:host([data-cache-hit-tiers=true]) .cache-hit[data-tone=high]{color:var(--pulse-bar-cacheHitHigh,var(--pulse-hit-high))}:host([data-cache-hit-tiers=true]) .cache-hit[data-tone=mid]{color:var(--pulse-bar-cacheHitMid,color-mix(in srgb,var(--pulse-hit-high) 62%,var(--pulse-muted)))}:host([data-cache-hit-tiers=true]) .cache-hit[data-tone=low]{color:var(--pulse-bar-cacheHitLow,color-mix(in srgb,var(--pulse-hit-high) 28%,var(--pulse-muted)))}:host([data-cache-hit-tiers=true]) .cache-hit[data-tone=cold]{color:var(--pulse-bar-cacheHitCold,var(--pulse-muted))}:host(:not([data-cache-chip-mode=hit]):not(.icons-only):not(.narrow)) .cache-hit:not(:empty)::before{content:'·';margin-right:4px;color:var(--pulse-muted);font-weight:400}:host([data-cache-chip-mode=hit]) .cache-total{display:none!important}:host([data-cache-chip-mode=tokens]) .cache-hit,:host([data-inline-cache-hit=false]) .cache-hit{display:none!important}
       :host(.icons-only) .bar{gap:2px}:host([data-scope=main].icons-only){flex-shrink:0}:host(.icons-only:not(.minimal)) .strip-toggle{display:none}:host(.icons-only) .chip{flex:0 0 24px;width:24px;min-width:24px;height:24px;padding:0;gap:0;justify-content:center}:host(.icons-only) .chip:focus-visible{outline-offset:-2px}:host(.icons-only) .chip>:not(svg):not(.context-ring){display:none}:host(.icons-only) .bar>.dot{display:none}
       .strip-toggle{display:inline-grid;place-items:center;flex:none;width:16px;height:22px;padding:0;margin:0 -2px 0 0;border:0;border-radius:5px;background:transparent;color:var(--pulse-muted);opacity:.46;transition:opacity 140ms ease,color 140ms ease,background-color 140ms ease,transform 120ms ease}.bar:hover .strip-toggle,.strip-toggle:hover,.strip-toggle:focus-visible{opacity:1}.strip-toggle:hover{background:var(--pulse-hover);color:var(--pulse-hover-text)}.strip-toggle:active{transform:scale(.94)}.strip-toggle[data-save-failed=true]{opacity:1;color:var(--pulse-warning)}.strip-toggle svg{width:11px;height:11px;stroke-width:1.45;transition:transform 180ms cubic-bezier(0.32,0.72,0,1)}:host(.minimal) .strip-toggle svg{transform:rotate(180deg)}
@@ -1983,7 +1987,7 @@ module.exports = function installAgPulseInlineWidget() {
       .card-github-pop-link{color:var(--pulse-label);font-weight:500;text-decoration:none}.card-github-pop-link:hover{color:var(--pulse-accent);text-decoration:underline}
       .card-github-pop-btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;width:100%;height:23px;padding:0 8px;border:1px solid var(--pulse-border);border-radius:6px;background:var(--pulse-background);color:var(--pulse-label);font:inherit;font-size:10.5px;font-weight:500;cursor:pointer;transition:background-color 120ms ease,color 120ms ease,border-color 120ms ease}.card-github-pop-btn:hover{background:var(--pulse-hover);color:var(--pulse-foreground);border-color:var(--pulse-accent)}
       :host(.minimal.icons-only) .strip-toggle{display:inline-grid}:host(.minimal.icons-only) [data-card=cache]>.cache-hit{display:none!important}:host(.minimal.icons-only) [data-card=cache]{flex:0 0 24px!important;width:24px!important;padding:0!important;gap:0!important}
-      :host(.minimal.minimal-icon) .strip-toggle,:host(.minimal.minimal-icon) [data-card="speed"],:host(.minimal.minimal-icon) [data-card="cache"],:host(.minimal.minimal-icon) [data-card="quota"],:host(.minimal.minimal-icon) #context-percent,:host(.minimal.minimal-icon) .context-label,:host(.minimal.minimal-icon) .context-rounds{display:none!important}:host(.minimal.minimal-icon) [data-card="context"]{display:flex!important;flex:0 0 24px;width:24px;min-width:24px;height:24px;padding:0;gap:0;justify-content:center}
+      :host(.minimal.minimal-icon) .strip-toggle,:host(.minimal.minimal-icon) [data-card="speed"],:host(.minimal.minimal-icon) [data-card="cache"],:host(.minimal.minimal-icon) [data-card="quota"],:host(.minimal.minimal-icon) [data-card="compaction"],:host(.minimal.minimal-icon) #context-percent,:host(.minimal.minimal-icon) .context-label,:host(.minimal.minimal-icon) .context-rounds{display:none!important}:host(.minimal.minimal-icon) [data-card="context"]{display:flex!important;flex:0 0 24px;width:24px;min-width:24px;height:24px;padding:0;gap:0;justify-content:center}
       .strip-mode-options{display:inline-flex;gap:1px;padding:2px;border-radius:6px;background:var(--pulse-control);flex:none}
       .strip-mode-button{display:grid;place-items:center;width:22px;height:18px;padding:0;margin:0;border:0;border-radius:4px;background:none;color:var(--pulse-muted);opacity:.72;cursor:pointer;transition:background-color 140ms ease,color 140ms ease,opacity 140ms ease,transform 120ms ease}
       .strip-mode-button:hover{opacity:1;color:var(--pulse-hover-text);background:var(--pulse-hover)}.strip-mode-button:active{transform:scale(.94)}
@@ -2174,6 +2178,7 @@ module.exports = function installAgPulseInlineWidget() {
       <button class="chip" data-card="cache" data-i18n-aria="panelCache" aria-controls="cache-card" aria-expanded="false">${svg('cache')}<svg class="collection-warning" viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2 15 14H1ZM8 6v4m0 2v.1"/></svg><svg class="collection-processing" viewBox="0 0 16 16" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 8 2.5M8 1v3m3-2v3"/></svg><span class="collection-label"></span><span class="cache-total" id="cache-total"><span id="cache-total-num">—</span><span class="cache-unit"> tok</span></span><span class="cache-hit" id="cache-hit" hidden></span></button>
       <button class="chip" data-card="quota" data-i18n-aria="quotaRingTitle" aria-controls="quota-card" aria-expanded="false"><svg class="quota-ring" viewBox="0 0 20 20" aria-hidden="true"><path class="ring-track ring-dual ring-track-5h" d="M 2.81 7.53 A 7.6 7.6 0 0 1 17.19 7.53" pathLength="100"/><path class="ring-track ring-dual ring-track-wk" d="M 2.81 12.47 A 7.6 7.6 0 0 0 17.19 12.47" pathLength="100"/><path class="ring-arc ring-dual ring-arc-5h" data-ring-arc="5h" d="M 2.81 7.53 A 7.6 7.6 0 0 1 17.19 7.53" pathLength="100"/><path class="ring-arc ring-dual ring-arc-wk" data-ring-arc="weekly" d="M 2.81 12.47 A 7.6 7.6 0 0 0 17.19 12.47" pathLength="100"/><circle class="ring-track ring-single" cx="10" cy="10" r="7.6" pathLength="100"/><circle class="ring-arc ring-single" id="quota-ring-arc" data-ring-arc="single" cx="10" cy="10" r="7.6" transform="rotate(-90 10 10)" pathLength="100"/></svg><span class="quota-text" id="quota-text">—</span></button>
       <button class="chip" data-card="context" data-i18n-aria="context" aria-controls="context-card" aria-expanded="false"><span class="context-ring" id="context-ring" aria-hidden="true"></span><span class="context-label" data-i18n="contextShort">Ctx</span><strong id="context-percent">—</strong><span class="context-rounds dim" id="context-rounds" hidden></span></button>
+      <button class="chip" data-card="compaction" data-i18n-aria="barChipCompaction" aria-controls="compaction-card" aria-expanded="false" hidden>${svg('compaction')}<strong id="compaction-count">—</strong></button>
     </div><section class="card" id="speed-card" role="region" data-i18n-aria="session" aria-label="Session statistics" hidden>
       <div class="heading speed-hero" id="speed-hero"><div class="speed-hero-main"><div class="speed-hero-label"><svg class="cat-badge" id="card-cat-badge" viewBox="0 0 16 10" aria-hidden="true"></svg><span data-i18n="latestSpeed">${t('latestSpeed')}</span></div><div class="speed-hero-rate-wrap"><div class="speed-hero-rate"><strong id="latest-rate">—</strong><span class="speed-unit" id="latest-unit">tok/s</span></div><div class="speed-hero-sub" id="latest-sub" hidden></div></div></div><svg class="dashboard-speed-trail" id="speed-trail" viewBox="0 0 140 54" aria-hidden="true"></svg><div class="style-toggle" role="group" data-i18n-aria="speedStyle"><button type="button" class="style-toggle-button" id="speed-style-minimal" data-speed-style-choice="minimal"><svg viewBox="0 0 16 10" aria-hidden="true"><path class="speed-pulse-icon" d="M1 5h3l2-4 3 8 2-4h4"/></svg></button><button type="button" class="style-toggle-button" id="speed-style-bolt" data-speed-style-choice="bolt"><svg viewBox="0 0 16 10" aria-hidden="true"><path class="speed-bolt-icon" d="M9.5 0.3 4.2 5.4h3.5L6.5 9.7 11.8 4.6H8.3Z"/></svg></button></div></div>
       <dl class="stats-grid speed-stats"><div id="session-speed-cell"><dt data-i18n="sessionAvg">${t('sessionAvg')}</dt><dd><strong id="session-rate">—</strong><span class="speed-unit" id="session-unit"> tok/s</span></dd></div><div id="e2e-speed-cell"><dt data-i18n="e2eSpeed">${t('e2eSpeed')}</dt><dd><strong id="e2e-rate">—</strong><span class="speed-unit" id="e2e-unit"> tok/s</span></dd></div><div id="ttft-cell"><dt data-i18n="ttftShort">${t('ttftShort')}</dt><dd><strong id="ttft">—</strong><span class="speed-unit" id="ttft-unit"></span><span class="ttft-latest" id="ttft-latest"></span></dd></div><div id="peak-speed-cell"><dt data-i18n="peakSpeed">${t('peakSpeed')}</dt><dd><strong id="peak-rate">—</strong><span class="speed-unit" id="peak-unit"> tok/s</span></dd></div></dl>
@@ -2199,6 +2204,11 @@ module.exports = function installAgPulseInlineWidget() {
       <div class="context-cache-row" id="context-cache-row" hidden><span data-i18n="avgCacheHitRate">Avg cache hit rate</span><strong id="context-cache-rate">—</strong></div>
       <section class="context-trend-section" id="context-trend-section" hidden><div class="composition-head"><span data-i18n="trendTitle">Context trend</span><span class="tag" id="trend-sample"></span></div><svg id="context-trend-svg" viewBox="0 0 280 36" preserveAspectRatio="none" aria-hidden="true"></svg></section>
       <details class="breakdown-details" id="context-breakdown" hidden><summary><span id="ctx-breakdown-label"></span><strong class="breakdown-meta" id="ctx-breakdown-meta"></strong></summary><div class="breakdown-body" id="ctx-breakdown-body"></div></details>
+    </section><section class="card compaction-card" id="compaction-card" role="region" data-i18n-aria="barChipCompaction" hidden>
+      <div class="heading context-hero"><span class="hero-label">${svg('compaction')}<span data-i18n="barChipCompaction">${t('barChipCompaction')}</span></span><span class="tag" id="compaction-model">—</span></div>
+      <div class="compaction-hero-row"><strong id="compaction-card-count">—</strong><span class="tag" id="compaction-card-context">—</span></div>
+      <div class="context-submeta-row" id="compaction-actions-row"><button type="button" class="tag context-compact-btn" id="compaction-card-compact-btn" hidden><svg viewBox="0 0 12 12" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 2.75 6 5.25 8.5 2.75M3.5 9.25 6 6.75 8.5 9.25"/></svg><span id="compaction-card-compact-text"></span></button><button type="button" class="tag context-rounds-pill" id="compaction-open-context-btn" data-i18n="compactionOpenContext">${t('compactionOpenContext')}</button></div>
+      <p class="footnote" id="compaction-card-note" data-i18n="compactionMetricsBasis">${t('compactionMetricsBasis')}</p>
     </section><section class="card live-card" id="live-card" role="region" data-i18n-aria="liveSessionsTitle" aria-label="Live running sessions" hidden>
       <div class="live-card-head"><span class="live-card-title"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></svg><span data-i18n="liveSessionsTitle">${t('liveSessionsTitle')}</span><button type="button" class="live-pin-btn" id="live-pin-btn" aria-pressed="false">${t('liveSessionsPin')}</button></span><span class="live-head-right"><button type="button" class="live-settings-btn" id="live-settings-btn" data-i18n="liveSessionsHideBtn" title="${t('liveSessionsHideTip')}">${t('liveSessionsHideBtn')}</button><span class="live-card-count" id="live-card-count"></span></span></div>
       <div class="live-list" id="live-sessions-list"></div>
@@ -2210,8 +2220,8 @@ module.exports = function installAgPulseInlineWidget() {
     else targetParent.insertBefore(node,targetAnchor.nextSibling);
     ensureLeftQuotaMount(found);
     attribute(node,'data-speed-style',speedStyle.style);paintSpeed([],'idle',0.36,false);
-    for(const cardId of ['speed-card','cache-card','context-card']){const card=$(cardId);if(!card)continue;const note=document.createElement('div');note.className='scope-note';note.dataset.i18n='subagentStats';card.querySelector('.heading').after(note);}
-    for(const cardId of ['speed-card','cache-card','context-card']){
+    for(const cardId of ['speed-card','cache-card','context-card','compaction-card']){const card=$(cardId);if(!card)continue;const note=document.createElement('div');note.className='scope-note';note.dataset.i18n='subagentStats';card.querySelector('.heading').after(note);}
+    for(const cardId of ['speed-card','cache-card','context-card','compaction-card']){
       const card=$(cardId);if(!card)continue;
       const notice=document.createElement('section');notice.className='collection-notice';notice.hidden=true;
       setMarkup(notice,'<strong class="collection-state"></strong><div data-i18n="collectionReason"></div><details><summary data-i18n="collectionDetails"></summary><div class="collection-budget-kind"></div><div class="collection-budget-size"></div><div data-i18n="collectionNoPartial"></div></details>');
@@ -2348,6 +2358,8 @@ module.exports = function installAgPulseInlineWidget() {
     for(const button of root.querySelectorAll('[data-quota-reset-tz]'))button.addEventListener('click',()=>setQuotaResetTz(button.dataset.quotaResetTz));
     $('context-rounds-pill')?.addEventListener('click',()=>{if(data?.speed?.stepBreakdown){stepsDrawerOpen=!stepsDrawerOpen;render();position();}});
     $('context-compact-btn')?.addEventListener('click',()=>triggerCompact());
+    $('compaction-card-compact-btn')?.addEventListener('click',()=>triggerCompact());
+    $('compaction-open-context-btn')?.addEventListener('click',()=>show('context'));
     for(const d of root.querySelectorAll('.breakdown-details'))d.addEventListener('toggle',()=>{if(!disposed)position();});
     const cacheHitRow=document.createElement('div');cacheHitRow.className='quota-display-row';cacheHitRow.id='cache-inline-hit-row';
     setMarkup(cacheHitRow,'<span data-i18n="cacheChipMode"></span><div class="language-options" role="group" data-i18n-aria="cacheChipMode"><button type="button" class="language-button" id="cache-card-hit-off" data-cache-chip-mode="tokens" data-inline-cache-hit-choice="false" data-i18n="cacheChipModeTokens"></button><button type="button" class="language-button" id="cache-card-hit-on" data-cache-chip-mode="both" data-inline-cache-hit-choice="true" data-i18n="cacheChipModeBoth"></button><button type="button" class="language-button" id="cache-card-hit-only" data-cache-chip-mode="hit" data-i18n="cacheChipModeHit"></button></div>');
@@ -2573,7 +2585,7 @@ module.exports = function installAgPulseInlineWidget() {
     secBar.append(mk('div','settings-sec-head',t('settingsSectionBar')));
     const list=mk('div','bar-customize-list');
     const visibleCount=order.filter(id=>!hiddenSet.has(id)).length;
-    const names={speed:'barChipSpeed',cache:'barChipCache',quota:'barChipQuota',context:'barChipContext'};
+    const names={speed:'barChipSpeed',cache:'barChipCache',quota:'barChipQuota',context:'barChipContext',compaction:'barChipCompaction'};
     order.forEach((id,idx)=>{
       const isVis=!hiddenSet.has(id),lastOne=isVis&&visibleCount<=1;
       const row=mk('div',isVis?'bar-customize-row':'bar-customize-row is-hidden');
@@ -2929,7 +2941,9 @@ module.exports = function installAgPulseInlineWidget() {
     const overWindowRaw=contextOverWindow?(rawContextPct>100?String(rawContextPct):(context.usedFraction*100).toFixed(1)):'';
     const overWindowTip=contextOverWindow?t('contextOverWindow',{raw:overWindowRaw}):'';
     hasContextPercent=hasCapacity;
-    const compactionsForState=speed?.transcriptStats&&['ready','partial'].includes(speed.transcriptStats.status)&&typeof speed.transcriptStats.compactionMarkers==='number'?speed.transcriptStats.compactionMarkers:null;
+    const txCompactionsForState=speed?.transcriptStats&&['ready','partial'].includes(speed.transcriptStats.status)&&typeof speed.transcriptStats.compactionMarkers==='number'?speed.transcriptStats.compactionMarkers:null;
+    const sbCompactionsForState=Number.isSafeInteger(speed?.stepBreakdown?.compaction)&&speed.stepBreakdown.compaction>=0?speed.stepBreakdown.compaction:null;
+    const compactionsForState=txCompactionsForState!==null?txCompactionsForState:sbCompactionsForState;
     if(pendingCompact&&(pendingCompact.conversationId!==conversationId()||Date.now()-pendingCompact.startedAt>=90000||speed?.compactionState==='compacted'||(compactionsForState!==null&&compactionsForState>pendingCompact.baseCompactions)||(pendingCompact.baseUsedTokens>0&&context?.usedTokens>0&&context.usedTokens<pendingCompact.baseUsedTokens*0.75))){pendingCompact=null;}
     const isCompacting=Boolean(pendingCompact||speed?.compactionState==='compacting');
     if(isCompacting&&!compactPollTimer){compactPollTimer=setTimeout(()=>{compactPollTimer=0;if(!disposed&&!instDisposed&&node?.isConnected)void refresh(true);},1200);}
@@ -2977,10 +2991,11 @@ module.exports = function installAgPulseInlineWidget() {
         attribute(roundsPill,'title',null);
       }
     }
-    const compactions=transcript&&['ready','partial'].includes(transcript.status)&&typeof transcript.compactionMarkers==='number'?transcript.compactionMarkers:null;
+    const compactions=compactionsForState;
+    // The context card keeps its transcript-only count; the step fallback is for the opt-in chip.
     const compactionPill=$('context-compaction-pill');
     if(compactionPill){
-      if(compactions!==null&&compactions>0){
+      if(txCompactionsForState!==null&&txCompactionsForState>0){
         hidden(compactionPill,false);
         text('context-compaction-pill',t('contextCompactionCount',{n:compactions}));
         attribute(compactionPill,'title',`${t('contextCompactionsTitle',{n:compactions})}\n${t('compactionMetricsBasis')}`);
@@ -2988,6 +3003,17 @@ module.exports = function installAgPulseInlineWidget() {
         hidden(compactionPill,true);
       }
     }
+    const compactionChip=root.querySelector('[data-card="compaction"]');
+    if(compactionChip){
+      hidden(compactionChip,hiddenSet.has('compaction'));
+      attribute(compactionChip,'data-compacting',isCompacting?'true':null);
+      attribute(compactionChip,'data-has-compactions',compactions!==null&&compactions>0?'true':null);
+      text('compaction-count',isCompacting?t('contextCompactingChip'):compactions!==null?t('countTimes',{n:smallCount(compactions)}):'—');
+      attribute(compactionChip,'title',isCompacting?t('contextCompacting'):compactions!==null?t('contextCompactionsTitle',{n:smallCount(compactions)}):t('barChipCompaction'));
+    }
+    text('compaction-model',context?.model||speed?.model||'—');
+    text('compaction-card-count',isCompacting?t('contextCompacting'):compactions!==null&&compactions>0?t('contextCompactionCount',{n:smallCount(compactions)}):compactions===0?t('compactionCardNone'):'—');
+    text('compaction-card-context',hasCapacity?`${contextPct}% · ${compact(context.usedTokens)} / ${compact(context.maxTokens)}`:hasUsedTokens?`${compact(context.usedTokens)} ${tokUnit(context.usedTokens)}`:'—');
     const mkEl=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e;};
     const mkRow=(name,val,warn=false,critical=false)=>{
       const r=mkEl('div','breakdown-row');
@@ -3009,15 +3035,26 @@ module.exports = function installAgPulseInlineWidget() {
     }
     const compactBtn=$('context-compact-btn');
     const canCompact=roundCount!==null&&Boolean(composer?.editor?.isConnected);
+    const isRunningTurn=Boolean(speed&&/RUNNING/i.test(String(speed.status||'')));
     if(compactBtn){
-      const isRunningTurn=Boolean(speed&&/RUNNING/i.test(String(speed.status||'')));
       hidden(compactBtn,!canCompact);
       compactBtn.disabled=!canCompact||isRunningTurn||isCompacting;
       attribute(compactBtn,'data-compacting',isCompacting?'true':null);
       text('context-compact-btn-text',isCompacting?t('contextCompacting'):t('contextCompactBtn'));
       attribute(compactBtn,'title',isCompacting?t('contextCompacting'):t('contextCompactBtnTitle'));
     }
-    hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!(compactions!==null&&compactions>0)&&!hasBloat);
+    const cardCompactBtn=$('compaction-card-compact-btn');
+    if(cardCompactBtn){
+      hidden(cardCompactBtn,!canCompact);
+      cardCompactBtn.disabled=!canCompact||isRunningTurn||isCompacting;
+      attribute(cardCompactBtn,'data-compacting',isCompacting?'true':null);
+      text('compaction-card-compact-text',isCompacting?t('contextCompacting'):t('contextCompactBtn'));
+      attribute(cardCompactBtn,'title',isCompacting?t('contextCompacting'):t('contextCompactBtnTitle'));
+    }
+    const openContextBtn=$('compaction-open-context-btn');
+    if(openContextBtn)hidden(openContextBtn,hiddenSet.has('context'));
+    hidden($('compaction-actions-row'),!canCompact&&hiddenSet.has('context'));
+    hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!(txCompactionsForState!==null&&txCompactionsForState>0)&&!hasBloat);
     if(stepsDrawer){
       const showDrawer=canExpandSteps&&stepsDrawerOpen;
       hidden(stepsDrawer,!showDrawer);
@@ -4280,9 +4317,11 @@ module.exports = function installAgPulseInlineWidget() {
     const isRunningTurn=Boolean(data?.speed&&/RUNNING/i.test(String(data.speed.status||'')));
     if(isRunningTurn||pendingCompact||data?.speed?.compactionState==='compacting')return;
     const readText=()=>(editor.textContent||'').replace(/\u200B/g,'').trim();
-    if(readText().length>0){attribute($('context-compact-btn'),'title',t('contextCompactDraftTitle'));return;}
+    if(readText().length>0){attribute($('context-compact-btn'),'title',t('contextCompactDraftTitle'));attribute($('compaction-card-compact-btn'),'title',t('contextCompactDraftTitle'));return;}
     compactDispatching=true;
-    const baseCompactions=data?.speed?.transcriptStats&&['ready','partial'].includes(data.speed.transcriptStats.status)&&typeof data.speed.transcriptStats.compactionMarkers==='number'?data.speed.transcriptStats.compactionMarkers:0;
+    const txBase=data?.speed?.transcriptStats&&['ready','partial'].includes(data.speed.transcriptStats.status)&&typeof data.speed.transcriptStats.compactionMarkers==='number'?data.speed.transcriptStats.compactionMarkers:null;
+    const sbBase=Number.isSafeInteger(data?.speed?.stepBreakdown?.compaction)&&data.speed.stepBreakdown.compaction>=0?data.speed.stepBreakdown.compaction:null;
+    const baseCompactions=txBase!==null?txBase:(sbBase??0);
     const baseUsedTokens=data?.speed?.context?.usedTokens??null;
     const conv=conversationId();
     try{

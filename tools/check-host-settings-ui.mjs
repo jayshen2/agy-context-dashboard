@@ -767,10 +767,19 @@ try {
   // Reset mock to unpatched so later language-scoped assertions stay deterministic
   await page.evaluate(() => { window.__menuPatchMock.status.state = 'unpatched'; window.__menuPatchMock.status.current = false; });
 
+  // Compaction chip toggle is present and defaults to off (opt-in)
+  assert.equal(await panel.locator('[data-bar-switch="compaction"]').getAttribute('aria-checked'), 'false');
+  await panel.locator('[data-bar-switch="compaction"]').click();
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.querySelector('[data-card="compaction"]')?.hidden === false);
+  assert.deepEqual(prefs.barHidden, []);
+  await panel.locator('[data-bar-switch="compaction"]').click();
+  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.querySelector('[data-card="compaction"]')?.hidden === true);
+  assert.deepEqual(prefs.barHidden, ['compaction']);
+
   // Hide speed chip from sidebar settings -> inline bar hides speed chip
   await panel.locator('[data-bar-switch="speed"]').click();
   await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar')?.shadowRoot?.querySelector('[data-card="speed"]')?.hidden === true);
-  assert.deepEqual(prefs.barHidden, ['speed']);
+  assert.deepEqual(prefs.barHidden, ['speed', 'compaction']);
 
   assert.equal(await panel.locator('.hs-title').textContent(), 'Antigravity Dashboard 设置');
   assert.equal(await accountsSec.locator('[data-accounts-experimental="true"]').textContent(), '实验功能版');

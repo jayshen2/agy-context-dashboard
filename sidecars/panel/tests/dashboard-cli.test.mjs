@@ -43,14 +43,14 @@ test('dashboard-cli prefs get/set validates updates, merges barColors, bumps rev
     JSON.stringify({
       language: 'zh-CN',
       barPlacement: 'topbar',
-      barOrder: ['context', 'quota', 'speed', 'cache'],
+      barOrder: ['context', 'quota', 'speed', 'cache', 'compaction'],
       barHidden: ['speed'],
       barColors: { speed: '#7C3AED', quota: '#16A34A' },
     }),
   ], opts);
   assert.equal(first.language, 'zh-CN');
   assert.equal(first.barPlacement, 'topbar');
-  assert.deepEqual(first.barOrder, ['context', 'quota', 'speed', 'cache']);
+  assert.deepEqual(first.barOrder, ['context', 'quota', 'speed', 'cache', 'compaction']);
   assert.deepEqual(first.barHidden, ['speed']);
   assert.deepEqual(first.barColors, { speed: '#7c3aed', quota: '#16a34a' });
   assert.ok(first.revision > 0);
@@ -77,7 +77,7 @@ test('dashboard-cli prefs get/set validates updates, merges barColors, bumps rev
   await assert.rejects(() => runDashboardCli(['prefs', 'set', '{"language":"xx"}'], opts), /Invalid language/i);
   await assert.rejects(() => runDashboardCli(['prefs', 'set', '{"unknownKey":1}'], opts), /Invalid preferences request/i);
   await assert.rejects(() => runDashboardCli(['prefs', 'set', '{"handoffSkill":true}'], opts), /Invalid preferences request/i);
-  await assert.rejects(() => runDashboardCli(['prefs', 'set', '{"barHidden":["speed","cache","quota","context"]}'], opts), /Invalid bar hidden/i);
+  await assert.rejects(() => runDashboardCli(['prefs', 'set', '{"barHidden":["speed","cache","quota","context","compaction"]}'], opts), /Invalid bar hidden/i);
   await assert.rejects(() => runDashboardCli(['prefs', 'set', 'not-json'], opts), /Invalid JSON/i);
 
   const afterError = await runDashboardCli(['prefs', 'get'], opts);

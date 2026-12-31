@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { createRequire } from 'node:module';
 import {
   BAR_CARDS,
+  DEFAULT_BAR_HIDDEN,
   CONTEXT_CHIP_MODES,
   PreferencesStore,
   validateBarOrder,
@@ -31,12 +32,12 @@ test('PreferencesStore omits bar preferences by default and persists valid barOr
   assert.equal(Object.hasOwn(initial, 'contextChipMode'), false);
 
   await store.set({
-    barOrder: ['context', 'quota', 'speed', 'cache'],
+    barOrder: ['context', 'quota', 'speed', 'cache', 'compaction'],
     barHidden: ['cache'],
     contextChipMode: 'label',
   });
   const reloaded = await new PreferencesStore({ file }).get();
-  assert.deepEqual(reloaded.barOrder, ['context', 'quota', 'speed', 'cache']);
+  assert.deepEqual(reloaded.barOrder, ['context', 'quota', 'speed', 'cache', 'compaction']);
   assert.deepEqual(reloaded.barHidden, ['cache']);
   assert.equal(reloaded.contextChipMode, 'label');
 
@@ -44,24 +45,46 @@ test('PreferencesStore omits bar preferences by default and persists valid barOr
   await store.set({ language: 'zh-CN' });
   const afterLang = await new PreferencesStore({ file }).get();
   assert.equal(afterLang.language, 'zh-CN');
-  assert.deepEqual(afterLang.barOrder, ['context', 'quota', 'speed', 'cache']);
+  assert.deepEqual(afterLang.barOrder, ['context', 'quota', 'speed', 'cache', 'compaction']);
   assert.deepEqual(afterLang.barHidden, ['cache']);
   assert.equal(afterLang.contextChipMode, 'label');
+
+  // Disk stays readable by releases that only know the four original chips
+  await store.set({ barOrder: ['context', 'compaction', 'quota', 'speed', 'cache'], barHidden: ['cache'] });
+  const disk = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual(disk.barOrder, ['context', 'quota', 'speed', 'cache']);
+  assert.deepEqual(disk.barHidden, ['cache']);
+  assert.deepEqual(disk.barCompaction, { at: 1, shown: true });
+  const roundTrip = await new PreferencesStore({ file }).get();
+  assert.deepEqual(roundTrip.barOrder, ['context', 'compaction', 'quota', 'speed', 'cache']);
+  assert.deepEqual(roundTrip.barHidden, ['cache']);
+
+  // Legacy 4-chip barOrder migrates cleanly on read while keeping compaction opt-in hidden
+  await writeFile(file, JSON.stringify({
+    schema: 1,
+    language: 'zh-CN',
+    barOrder: ['context', 'quota', 'speed', 'cache'],
+    barHidden: ['cache'],
+    revision: 5,
+  }));
+  const migrated = await new PreferencesStore({ file }).get();
+  assert.deepEqual(migrated.barOrder, ['context', 'quota', 'speed', 'cache', 'compaction']);
+  assert.deepEqual(migrated.barHidden, ['cache', 'compaction']);
 
   // Reject invalid barOrder (wrong length, duplicate, unknown key)
   for (const badOrder of [
     ['speed', 'cache'],
-    ['speed', 'speed', 'quota', 'context'],
-    ['speed', 'cache', 'quota', 'unknown'],
-    'speed,cache,quota,context',
+    ['speed', 'speed', 'quota', 'context', 'compaction'],
+    ['speed', 'cache', 'quota', 'context', 'unknown'],
+    'speed,cache,quota,context,compaction',
   ]) {
     assert.throws(() => validateBarOrder(badOrder));
     await assert.rejects(store.set({ barOrder: badOrder }));
   }
 
-  // Reject invalid barHidden (including hiding all 4 chips)
+  // Reject invalid barHidden (including hiding all 5 chips)
   for (const badHidden of [
-    ['speed', 'cache', 'quota', 'context'],
+    ['speed', 'cache', 'quota', 'context', 'compaction'],
     ['speed', 'speed'],
     ['unknown'],
     'cache',
@@ -81,7 +104,7 @@ test('PreferencesStore omits bar preferences by default and persists valid barOr
     schema: 1,
     language: 'en',
     barOrder: ['speed'],
-    barHidden: ['speed', 'cache', 'quota', 'context'],
+    barHidden: ['speed', 'cache', 'quota', 'context', 'compaction'],
     contextChipMode: 'bogus',
     revision: 9,
   }));
@@ -90,7 +113,8 @@ test('PreferencesStore omits bar preferences by default and persists valid barOr
   assert.equal(Object.hasOwn(recovered, 'barOrder'), false);
   assert.equal(Object.hasOwn(recovered, 'barHidden'), false);
   assert.equal(Object.hasOwn(recovered, 'contextChipMode'), false);
-  assert.deepEqual(BAR_CARDS, ['speed', 'cache', 'quota', 'context']);
+  assert.deepEqual(BAR_CARDS, ['speed', 'cache', 'quota', 'context', 'compaction']);
+  assert.deepEqual(DEFAULT_BAR_HIDDEN, ['compaction']);
   assert.deepEqual(CONTEXT_CHIP_MODES, ['rounds', 'label', 'compact']);
 });
 
@@ -108,7 +132,8 @@ test('i18n exposes trilingual bar customization copy and connectBarPreferences h
     'barCustomize', 'barCustomizeTitle', 'barReset', 'barContextChipMode',
     'barContextModeRounds', 'barContextModeLabel', 'barContextModeCompact',
     'barOrderLabel', 'barKeepOneHint', 'barSaveFailed', 'barMoveUp', 'barMoveDown',
-    'barChipSpeed', 'barChipCache', 'barChipQuota', 'barChipContext', 'barFooterMigrated',
+    'barChipSpeed', 'barChipCache', 'barChipQuota', 'barChipContext', 'barChipCompaction',
+    'compactionCardNone', 'compactionOpenContext', 'barFooterMigrated',
   ];
   for (const locale of ['en', 'zh-CN', 'zh-TW']) {
     const i18n = createDashboardI18n(locale);
@@ -133,22 +158,22 @@ test('i18n exposes trilingual bar customization copy and connectBarPreferences h
     changed: () => { changes++; },
   });
 
-  assert.deepEqual(ctrl.order, ['speed', 'cache', 'quota', 'context']);
-  assert.deepEqual(ctrl.hidden, []);
+  assert.deepEqual(ctrl.order, ['speed', 'cache', 'quota', 'context', 'compaction']);
+  assert.deepEqual(ctrl.hidden, ['compaction']);
   assert.equal(ctrl.contextChipMode, 'rounds');
 
-  // Guard: refusing to hide all 4 chips
-  await ctrl.update({ barHidden: ['speed', 'cache', 'quota', 'context'] });
-  assert.deepEqual(ctrl.hidden, []);
+  // Guard: refusing to hide all 5 chips
+  await ctrl.update({ barHidden: ['speed', 'cache', 'quota', 'context', 'compaction'] });
+  assert.deepEqual(ctrl.hidden, ['compaction']);
 
-  // Valid update
-  await ctrl.update({ barOrder: ['context', 'speed', 'cache', 'quota'], barHidden: ['quota'], contextChipMode: 'label' });
+  // Valid update (including enabling compaction chip)
+  await ctrl.update({ barOrder: ['context', 'compaction', 'speed', 'cache', 'quota'], barHidden: ['quota'], contextChipMode: 'label' });
   assert.equal(ctrl.error, false);
-  assert.deepEqual(cached, { order: ['context', 'speed', 'cache', 'quota'], hidden: ['quota'], contextChipMode: 'label' });
+  assert.deepEqual(cached, { order: ['context', 'compaction', 'speed', 'cache', 'quota'], hidden: ['quota'], contextChipMode: 'label' });
   assert.ok(changes >= 1);
 
   // Stale revision cannot overwrite newer local state
-  ctrl.sync({ barOrder: ['speed', 'cache', 'quota', 'context'], barHidden: [], contextChipMode: 'compact', revision: 1 });
+  ctrl.sync({ barOrder: ['speed', 'cache', 'quota', 'context', 'compaction'], barHidden: ['compaction'], contextChipMode: 'compact', revision: 1 });
   assert.equal(ctrl.contextChipMode, 'label');
 
   // Write failure retains optimistic state with error flag
@@ -161,8 +186,8 @@ test('i18n exposes trilingual bar customization copy and connectBarPreferences h
   shouldFail = false;
   await ctrl.reset();
   assert.equal(ctrl.error, false);
-  assert.deepEqual(ctrl.order, ['speed', 'cache', 'quota', 'context']);
-  assert.deepEqual(ctrl.hidden, []);
+  assert.deepEqual(ctrl.order, ['speed', 'cache', 'quota', 'context', 'compaction']);
+  assert.deepEqual(ctrl.hidden, ['compaction']);
   assert.equal(ctrl.contextChipMode, 'rounds');
   ctrl.dispose();
 });

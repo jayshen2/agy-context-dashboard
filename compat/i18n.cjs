@@ -73,7 +73,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       taskSwarm:'Swarm ({n} members)',swarmDetails:'Swarm & models',swarmRoster:'Swarm roster',swarmShowAll:'Show all {n}',swarmShowLess:'Collapse',swarmStatusKilled:'Ended',swarmStatusActive:'Active',swarmStatusAll:'All',
       orchSplitTitle:'Orchestrator split',orchCardTitle:'Orchestrator · Single-session split',orchScopeHint:'Same session · Planner switches to Executor',orchSwitchCount:'{n}× switch',orchReadOnlyTag:'Plan only',swarmScopeHint:'Multi-session team · Independent worker chats',orchRolePlanner:'Planner',orchRoleExecutor:'Executor',orchConfiguredPair:'Configured: {planner} → {executor}',orchNoSwitchYet:'Read-only turn · no switch yet',orchColdStartNote:'{n}× switch cache cold-start',orchColdStartLabel:'Switch cold-starts',orchColdStartTip:'First request after switching to Executor had 0 cached tokens (different models do not share KV cache)',cacheMissSurgeLabel:'Large cache-miss surge',cacheMissSurgeTip:'Requests with 0 cached tokens and >= 100K uncached input (e.g. after compaction, model switch, or cache expiry)',reqCountShort:'{n} req',countTimes:'{n}×',
       insightsProjectsSubtotal:'{n} projects · {tokens} toks',insightsSkillsSubtotal:'{n} skills · {runs} runs',insightsToolsSubtotal:'{n} tools · {calls} calls',insightsCommandsSubtotal:'{n} cmds · {runs} runs',insightsUnitSessions:'{n} sess',insightsUnitRuns:'{n} runs',insightsUnitCalls:'{n} calls',
-      barCustomize:'Customize',barCustomizeTitle:'Customize status bar',barReset:'Reset',barContextChipMode:'Context ring label',barContextModeRounds:'Turns',barContextModeLabel:'Label',barContextModeCompact:'Compact',barOrderLabel:'Visible chips & order',barKeepOneHint:'Keep at least 1 chip visible',barSaveFailed:'Status bar setting could not be saved. Try again.',barMoveUp:'Move up',barMoveDown:'Move down',barChipSpeed:'Speed',barChipCache:'Cache',barChipQuota:'Quota',barChipContext:'Context',barFooterMigrated:'Context chip is hidden — settings moved here so you can restore it anytime.',
+      barCustomize:'Customize',barCustomizeTitle:'Customize status bar',barReset:'Reset',barContextChipMode:'Context ring label',barContextModeRounds:'Turns',barContextModeLabel:'Label',barContextModeCompact:'Compact',barOrderLabel:'Visible chips & order',barKeepOneHint:'Keep at least 1 chip visible',barSaveFailed:'Status bar setting could not be saved. Try again.',barMoveUp:'Move up',barMoveDown:'Move down',barChipSpeed:'Speed',barChipCache:'Cache',barChipQuota:'Quota',barChipContext:'Context',barChipCompaction:'Compactions',compactionCardNone:'No compactions yet',compactionOpenContext:'Context details',barFooterMigrated:'Context chip is hidden — settings moved here so you can restore it anytime.',
       pulseSettings:'Settings',pulseSettingsTitle:'Antigravity Dashboard Settings',pulseSettingsSubtitle:'Bar colors · Appearance · Status bar modules',settingsSectionTheme:'Bar Colors & Appearance',settingsSectionBar:'Status Bar Modules',settingsSectionGeneral:'Display & Language',settingsMode:'Appearance',modeAuto:'Auto',modeLight:'Light',modeDark:'Dark',themeModeSaveFailed:'Appearance mode could not be saved. Try again.',panelAppearance:'Panel theme & wallpaper',panelThemeButton:'Theme',panelThemeLabel:'Panel palette',panelThemeHost:'Follow host',panelThemeTokyoNight:'Tokyo Night',panelThemeCatppuccin:'Catppuccin',panelThemeNord:'Nord Frost',panelThemeWarmPaper:'Warm Paper',panelThemeMatcha:'Matcha Mist',panelThemeSaveFailed:'Panel palette could not be saved. Try again.',panelWallpaperLabel:'Panel wallpaper',panelWallpaperHint:'Panel-only background · composer bar stays clean',wallpaperNone:'None',wallpaperAurora:'Aurora',wallpaperDawn:'Dawn',wallpaperNebula:'Nebula',wallpaperPaperGrain:'Paper grain',wallpaperCustom:'Custom image',wallpaperUpload:'Upload image…',wallpaperUploadInPanel:'Choose image in panel…',wallpaperRemove:'Remove',wallpaperMoodLabel:'Readability preset',wallpaperMoodVivid:'Vivid',wallpaperMoodBalanced:'Balanced',wallpaperMoodReadable:'High contrast',wallpaperScrim:'Backdrop veil',wallpaperBlur:'Blur',wallpaperCardOpacity:'Card opacity',wallpaperReset:'Reset defaults',wallpaperUploadFailed:'Wallpaper upload failed (PNG / JPEG / WebP / GIF ≤ 4 MB).',panelWallpaperSaveFailed:'Wallpaper setting could not be saved. Try again.',barColorSpeed:'Speed (tok/s)',barColorToken:'Tokens',barColorQuota:'Quota ring',barColorContext:'Context ring',barColorCacheHit:'Hit rate',barColorCacheHitHigh:'Hit ≥90%',barColorCacheHitMid:'Hit 80–89%',barColorCacheHitLow:'Hit 70–79%',barColorCacheHitCold:'Hit <70%',barColorDefault:'Default',barColorPick:'Custom color',barColorsSaveFailed:'Bar color could not be saved. Try again.',cacheHitToneLabel:'High hit-rate color (≥70%)',cacheHitToneAccent:'Accent (Blue)',cacheHitToneSemantic:'Green (≥70%)',cacheHitToneSaveFailed:'Color setting could not be saved. Try again.',cacheHitTiersLabel:'Hit-rate color mode',cacheHitTiersFixed:'Fixed',cacheHitTiersAuto:'Auto tiers',cacheHitTiersHint:'Auto tiers: ≥90% High · 80–89% Mid · 70–79% Low · <70% Cold (Muted)',cacheHitTiersSaveFailed:'Hit-rate mode could not be saved. Try again.',settingsBack:'Back',settingsClose:'Close',
       remoteFallbackUnconfigured:'Remote SSH ({host}): inline bar shows shared quota only. Open Antigravity Dashboard in the right sidebar for remote session stats, or configure SSH port forwarding in settings.json.',remoteFallbackUnreachable:'Remote SSH ({host}): remote bridge unreachable — showing shared quota only. Check SSH port forwarding or use the right sidebar.',remoteConnectedBadge:'SSH · {host}',remoteQuotaTitle:'Remote SSH ({host}) · Shared quota',
       stripMode:'Inline bar display',stripFull:'Full bar',stripMinimal:'Minimal bar',stripCollapse:'Collapse to minimal bar',stripExpand:'Expand full bar',stripModeSaveFailed:'Display mode could not be saved. Try again.',
@@ -155,7 +155,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       taskSwarm:'Swarm（{n} 成员）',swarmDetails:'Swarm 协同与模型',swarmRoster:'Swarm 成员',swarmShowAll:'展开全部 {n} 个',swarmShowLess:'收起',swarmStatusKilled:'已结束',swarmStatusActive:'活跃',swarmStatusAll:'全部',
       orchSplitTitle:'Orchestrator 主/执行分工',orchCardTitle:'Orchestrator · 单会话双模型',orchScopeHint:'同一会话内 · 规划与执行切模型',orchSwitchCount:'切换 {n} 次',orchReadOnlyTag:'仅规划',swarmScopeHint:'多会话并行团队 · 主协调与各成员独立对话',orchRolePlanner:'主调度',orchRoleExecutor:'干活执行',orchConfiguredPair:'已配组合：{planner} → {executor}',orchNoSwitchYet:'仅规划/只读 · 尚未切执行模型',orchColdStartNote:'切模型冷缓存 {n} 次',orchColdStartLabel:'切模型冷缓存',orchColdStartTip:'切到执行模型后首步缓存读为 0（不同模型不共享 KV 缓存，需重新计算上下文）',cacheMissSurgeLabel:'大额冷缓存',cacheMissSurgeTip:'单次请求缓存读为 0 且未缓存输入 ≥ 100K 的次数与累计量（常见于压缩、切模型或缓存过期后重算）',reqCountShort:'{n} 次请求',countTimes:'{n} 次',
       insightsProjectsSubtotal:'{n} 项目 · {tokens} toks',insightsSkillsSubtotal:'{n} 技能 · {runs} 次',insightsToolsSubtotal:'{n} 工具 · {calls} 次',insightsCommandsSubtotal:'{n} 命令 · {runs} 次',insightsUnitSessions:'{n} 会话',insightsUnitRuns:'{n} 次',insightsUnitCalls:'{n} 次',
-      barCustomize:'自定义',barCustomizeTitle:'状态栏自定义',barReset:'恢复默认',barContextChipMode:'上下文圆环副文案',barContextModeRounds:'轮数',barContextModeLabel:'标签',barContextModeCompact:'极简',barOrderLabel:'显示项与顺序',barKeepOneHint:'至少保留 1 个状态栏入口',barSaveFailed:'状态栏设置暂时无法保存，请重试。',barMoveUp:'上移',barMoveDown:'下移',barChipSpeed:'速度',barChipCache:'缓存',barChipQuota:'额度',barChipContext:'上下文',barFooterMigrated:'已隐藏上下文芯片，设置入口已自动迁移至此浮卡底部。',
+      barCustomize:'自定义',barCustomizeTitle:'状态栏自定义',barReset:'恢复默认',barContextChipMode:'上下文圆环副文案',barContextModeRounds:'轮数',barContextModeLabel:'标签',barContextModeCompact:'极简',barOrderLabel:'显示项与顺序',barKeepOneHint:'至少保留 1 个状态栏入口',barSaveFailed:'状态栏设置暂时无法保存，请重试。',barMoveUp:'上移',barMoveDown:'下移',barChipSpeed:'速度',barChipCache:'缓存',barChipQuota:'额度',barChipContext:'上下文',barChipCompaction:'压缩次数',compactionCardNone:'本会话尚未压缩',compactionOpenContext:'上下文详情',barFooterMigrated:'已隐藏上下文芯片，设置入口已自动迁移至此浮卡底部。',
       pulseSettings:'设置',pulseSettingsTitle:'Antigravity Dashboard 设置',pulseSettingsSubtitle:'底栏自由换色 · 明暗 · 模块开关',settingsSectionTheme:'底栏配色与明暗',settingsSectionBar:'底栏模块与顺序',settingsSectionGeneral:'显示项与语言',settingsMode:'明暗',modeAuto:'跟随',modeLight:'浅色',modeDark:'深色',themeModeSaveFailed:'明暗设置暂时无法保存，请重试。',panelAppearance:'面板配色与壁纸',panelThemeButton:'主题',panelThemeLabel:'面板配色预设',panelThemeHost:'跟随宿主',panelThemeTokyoNight:'Tokyo Night',panelThemeCatppuccin:'Catppuccin',panelThemeNord:'Nord Frost',panelThemeWarmPaper:'Warm Paper',panelThemeMatcha:'Matcha Mist',panelThemeSaveFailed:'面板配色暂时无法保存，请重试。',panelWallpaperLabel:'面板背景壁纸',panelWallpaperHint:'仅作用于侧边面板，不影响输入框底栏',wallpaperNone:'无壁纸',wallpaperAurora:'极光柔雾',wallpaperDawn:'晨曦微光',wallpaperNebula:'星夜流云',wallpaperPaperGrain:'细腻纸纹',wallpaperCustom:'自定义图',wallpaperUpload:'上传本地图片…',wallpaperUploadInPanel:'去看板选本地图片…',wallpaperRemove:'移除',wallpaperMoodLabel:'蒙版与毛玻璃',wallpaperMoodVivid:'通透壁纸',wallpaperMoodBalanced:'均衡推荐',wallpaperMoodReadable:'高可读',wallpaperScrim:'背景蒙版',wallpaperBlur:'背景模糊',wallpaperCardOpacity:'卡片不透明度',wallpaperReset:'恢复默认',wallpaperUploadFailed:'壁纸上传失败（仅支持 ≤4 MB 的 PNG / JPEG / WebP / GIF）。',panelWallpaperSaveFailed:'壁纸设置暂时无法保存，请重试。',barColorSpeed:'速度 (tok/s)',barColorToken:'Token 用量',barColorQuota:'额度圆环',barColorContext:'上下文圆环',barColorCacheHit:'命中率',barColorCacheHitHigh:'命中 ≥90%',barColorCacheHitMid:'命中 80–89%',barColorCacheHitLow:'命中 70–79%',barColorCacheHitCold:'命中 <70%',barColorDefault:'默认',barColorPick:'自定义颜色',barColorsSaveFailed:'底栏配色暂时无法保存，请重试。',cacheHitToneLabel:'高命中染色 (≥70%)',cacheHitToneAccent:'默认主色',cacheHitToneSemantic:'语义绿',cacheHitToneSaveFailed:'配色设置暂时无法保存，请重试。',cacheHitTiersLabel:'命中率配色模式',cacheHitTiersFixed:'固定色',cacheHitTiersAuto:'自动分档',cacheHitTiersHint:'自动分档：≥90% 高 · 80–89% 中 · 70–79% 低 · <70% 冷（灰）',cacheHitTiersSaveFailed:'命中率模式暂时无法保存，请重试。',settingsBack:'返回',settingsClose:'关闭',
       remoteFallbackUnconfigured:'远程 SSH（{host}）：底栏仅显示共享额度；请在右侧辅助栏打开 Antigravity Dashboard 查看远程会话统计，或配置 SSH 端口转发以同步完整底栏。',remoteFallbackUnreachable:'远程 SSH（{host}）：未连上远程转发端点，底栏暂仅显示共享额度；请确认 SSH 端口转发已开启，或使用右侧辅助栏查看。',remoteConnectedBadge:'SSH · {host}',remoteQuotaTitle:'远程 SSH（{host}）· 共享额度',
       stripMode:'状态条显示模式',stripFull:'完整状态条',stripMinimal:'极简状态条',stripCollapse:'收起为极简状态条',stripExpand:'展开完整状态条',stripModeSaveFailed:'显示模式暂时无法保存，请重试。',
@@ -237,7 +237,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       taskSwarm:'Swarm（{n} 成員）',swarmDetails:'Swarm 協同與模型',swarmRoster:'Swarm 成員',swarmShowAll:'展開全部 {n} 個',swarmShowLess:'收合',swarmStatusKilled:'已結束',swarmStatusActive:'活躍',swarmStatusAll:'全部',
       orchSplitTitle:'Orchestrator 主/執行分工',orchCardTitle:'Orchestrator · 單工作階段雙模型',orchScopeHint:'同一工作階段內 · 規劃與執行切模型',orchSwitchCount:'切換 {n} 次',orchReadOnlyTag:'僅規劃',swarmScopeHint:'多工作階段並行團隊 · 主協調與各成員獨立對話',orchRolePlanner:'主調度',orchRoleExecutor:'執行模型',orchConfiguredPair:'已配組合：{planner} → {executor}',orchNoSwitchYet:'僅規劃/只讀 · 尚未切執行模型',orchColdStartNote:'切模型冷快取 {n} 次',orchColdStartLabel:'切模型冷快取',orchColdStartTip:'切至執行模型後首步快取讀為 0（不同模型不共用 KV 快取，需重新計算上下文）',cacheMissSurgeLabel:'大額冷快取',cacheMissSurgeTip:'單次請求快取讀為 0 且未快取輸入 ≥ 100K 的次數與累計量（常見於壓縮、切模型或快取過期後重算）',reqCountShort:'{n} 次請求',countTimes:'{n} 次',
       insightsProjectsSubtotal:'{n} 專案 · {tokens} toks',insightsSkillsSubtotal:'{n} 技能 · {runs} 次',insightsToolsSubtotal:'{n} 工具 · {calls} 次',insightsCommandsSubtotal:'{n} 指令 · {runs} 次',insightsUnitSessions:'{n} 工作階段',insightsUnitRuns:'{n} 次',insightsUnitCalls:'{n} 次',
-      barCustomize:'自訂',barCustomizeTitle:'狀態列自訂',barReset:'重設預設',barContextChipMode:'上下文圓環副文案',barContextModeRounds:'輪數',barContextModeLabel:'標籤',barContextModeCompact:'極簡',barOrderLabel:'顯示項與順序',barKeepOneHint:'至少保留 1 個狀態列入口',barSaveFailed:'狀態列設定暫時無法儲存，請重試。',barMoveUp:'上移',barMoveDown:'下移',barChipSpeed:'速率',barChipCache:'快取',barChipQuota:'額度',barChipContext:'上下文',barFooterMigrated:'已隱藏上下文晶片，設定入口已自動遷移至此浮卡底部。',
+      barCustomize:'自訂',barCustomizeTitle:'狀態列自訂',barReset:'重設預設',barContextChipMode:'上下文圓環副文案',barContextModeRounds:'輪數',barContextModeLabel:'標籤',barContextModeCompact:'極簡',barOrderLabel:'顯示項與順序',barKeepOneHint:'至少保留 1 個狀態列入口',barSaveFailed:'狀態列設定暫時無法儲存，請重試。',barMoveUp:'上移',barMoveDown:'下移',barChipSpeed:'速率',barChipCache:'快取',barChipQuota:'額度',barChipContext:'上下文',barChipCompaction:'壓縮次數',compactionCardNone:'本對話尚未壓縮',compactionOpenContext:'上下文詳情',barFooterMigrated:'已隱藏上下文晶片，設定入口已自動遷移至此浮卡底部。',
       pulseSettings:'設定',pulseSettingsTitle:'Antigravity Dashboard 設定',pulseSettingsSubtitle:'底欄自由換色 · 明暗 · 模組開關',settingsSectionTheme:'底欄配色與明暗',settingsSectionBar:'底欄模組與順序',settingsSectionGeneral:'顯示項與語言',settingsMode:'明暗',modeAuto:'跟隨',modeLight:'淺色',modeDark:'深色',themeModeSaveFailed:'明暗設定暫時無法儲存，請重試。',panelAppearance:'面板配色與桌布',panelThemeButton:'主題',panelThemeLabel:'面板配色預設',panelThemeHost:'跟隨宿主',panelThemeTokyoNight:'Tokyo Night',panelThemeCatppuccin:'Catppuccin',panelThemeNord:'Nord Frost',panelThemeWarmPaper:'Warm Paper',panelThemeMatcha:'Matcha Mist',panelThemeSaveFailed:'面板配色暫時無法儲存，請重試。',panelWallpaperLabel:'面板背景桌布',panelWallpaperHint:'僅作用於側邊面板，不影響輸入框底欄',wallpaperNone:'無桌布',wallpaperAurora:'極光柔霧',wallpaperDawn:'晨曦微光',wallpaperNebula:'星夜流雲',wallpaperPaperGrain:'細膩紙紋',wallpaperCustom:'自訂圖',wallpaperUpload:'上傳本機圖片…',wallpaperUploadInPanel:'去看板選本機圖片…',wallpaperRemove:'移除',wallpaperMoodLabel:'遮罩與毛玻璃',wallpaperMoodVivid:'通透桌布',wallpaperMoodBalanced:'均衡推薦',wallpaperMoodReadable:'高可讀',wallpaperScrim:'背景遮罩',wallpaperBlur:'背景模糊',wallpaperCardOpacity:'卡片不透明度',wallpaperReset:'重設預設',wallpaperUploadFailed:'桌布上傳失敗（僅支援 ≤4 MB 的 PNG / JPEG / WebP / GIF）。',panelWallpaperSaveFailed:'桌布設定暫時無法儲存，請重試。',barColorSpeed:'速度 (tok/s)',barColorToken:'Token 用量',barColorQuota:'額度圓環',barColorContext:'上下文圓環',barColorCacheHit:'命中率',barColorCacheHitHigh:'命中 ≥90%',barColorCacheHitMid:'命中 80–89%',barColorCacheHitLow:'命中 70–79%',barColorCacheHitCold:'命中 <70%',barColorDefault:'預設',barColorPick:'自訂顏色',barColorsSaveFailed:'底欄配色暫時無法儲存，請重試。',cacheHitToneLabel:'高命中染色 (≥70%)',cacheHitToneAccent:'預設主色',cacheHitToneSemantic:'語義綠',cacheHitToneSaveFailed:'配色設定暫時無法儲存，請重試。',cacheHitTiersLabel:'命中率配色模式',cacheHitTiersFixed:'固定色',cacheHitTiersAuto:'自動分檔',cacheHitTiersHint:'自動分檔：≥90% 高 · 80–89% 中 · 70–79% 低 · <70% 冷（灰）',cacheHitTiersSaveFailed:'命中率模式暫時無法儲存，請重試。',settingsBack:'返回',settingsClose:'關閉',
       remoteFallbackUnconfigured:'遠端 SSH（{host}）：底欄僅顯示共享額度；請在右側輔助欄開啟 Antigravity Dashboard 查看遠端工作階段統計，或設定 SSH 連接埠轉發以同步完整底欄。',remoteFallbackUnreachable:'遠端 SSH（{host}）：無法連線至遠端轉發端點，底欄暫僅顯示共享額度；請確認 SSH 連接埠轉發已開啟，或使用右側輔助欄查看。',remoteConnectedBadge:'SSH · {host}',remoteQuotaTitle:'遠端 SSH（{host}）· 共享額度',
       stripMode:'狀態列顯示模式',stripFull:'完整狀態列',stripMinimal:'極簡狀態列',stripCollapse:'收合為極簡狀態列',stripExpand:'展開完整狀態列',stripModeSaveFailed:'顯示模式暫時無法儲存，請重試。',
@@ -839,6 +839,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "barChipCache": "Cache",
       "barChipQuota": "Kontingent",
       "barChipContext": "Kontext",
+      "barChipCompaction": "Komprimierungen",
+      "compactionCardNone": "Noch keine Komprimierungen",
+      "compactionOpenContext": "Kontextdetails",
       "barFooterMigrated": "Der Kontext-Chip ist ausgeblendet. Die Einstellungen wurden hierher verschoben, damit du ihn jederzeit wieder einblenden kannst.",
       "pulseSettings": "Einstellungen",
       "pulseSettingsTitle": "Antigravity Dashboard-Einstellungen",
@@ -2033,6 +2036,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "barChipCache": "Caché",
       "barChipQuota": "Cuota",
       "barChipContext": "Contexto",
+      "barChipCompaction": "Compactaciones",
+      "compactionCardNone": "Sin compactaciones aún",
+      "compactionOpenContext": "Detalles de contexto",
       "barFooterMigrated": "El chip de contexto está oculto: los ajustes se trasladaron aquí para que puedas restaurarlo cuando quieras.",
       "pulseSettings": "Ajustes",
       "pulseSettingsTitle": "Ajustes de Antigravity Dashboard",
@@ -3065,6 +3071,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "barChipCache": "Cache",
       "barChipQuota": "Quota",
       "barChipContext": "Contexte",
+      "barChipCompaction": "Compactages",
+      "compactionCardNone": "Aucun compactage pour le moment",
+      "compactionOpenContext": "Détails du contexte",
       "barFooterMigrated": "L’indicateur de contexte est masqué. Ses réglages ont été déplacés ici pour vous permettre de le rétablir à tout moment.",
       "pulseSettings": "Paramètres",
       "pulseSettingsTitle": "Paramètres d’Antigravity Dashboard",
@@ -4097,6 +4106,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "barChipCache": "キャッシュ",
       "barChipQuota": "利用枠",
       "barChipContext": "コンテキスト",
+      "barChipCompaction": "圧縮回数",
+      "compactionCardNone": "まだ圧縮されていません",
+      "compactionOpenContext": "コンテキスト詳細",
       "barFooterMigrated": "コンテキストチップは非表示です。いつでも戻せるよう、設定をここに移動しました。",
       "pulseSettings": "設定",
       "pulseSettingsTitle": "Antigravity Dashboard の設定",
@@ -5129,6 +5141,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "barChipCache": "캐시",
       "barChipQuota": "할당량",
       "barChipContext": "컨텍스트",
+      "barChipCompaction": "압축 횟수",
+      "compactionCardNone": "아직 압축 기록 없음",
+      "compactionOpenContext": "컨텍스트 상세",
       "barFooterMigrated": "컨텍스트 칩이 숨겨져 있습니다. 언제든 복원할 수 있도록 설정을 여기로 옮겼습니다.",
       "pulseSettings": "설정",
       "pulseSettingsTitle": "Antigravity Dashboard 설정",
@@ -6161,6 +6176,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "barChipCache": "Cache",
       "barChipQuota": "Cota",
       "barChipContext": "Contexto",
+      "barChipCompaction": "Compactações",
+      "compactionCardNone": "Nenhuma compactação ainda",
+      "compactionOpenContext": "Detalhes do contexto",
       "barFooterMigrated": "O indicador de contexto está oculto. Você pode restaurá-lo a qualquer momento por aqui.",
       "pulseSettings": "Configurações",
       "pulseSettingsTitle": "Configurações do Antigravity Dashboard",
@@ -7193,6 +7211,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "barChipCache": "Кэш",
       "barChipQuota": "Квота",
       "barChipContext": "Контекст",
+      "barChipCompaction": "Сжатия",
+      "compactionCardNone": "Сжатий пока не было",
+      "compactionOpenContext": "Детали контекста",
       "barFooterMigrated": "Чип контекста скрыт — настройки перенесены сюда, чтобы вы могли вернуть его в любой момент.",
       "pulseSettings": "Настройки",
       "pulseSettingsTitle": "Настройки Antigravity Dashboard",
@@ -8225,6 +8246,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "barChipCache": "Önbellek",
       "barChipQuota": "Kota",
       "barChipContext": "Bağlam",
+      "barChipCompaction": "Sıkıştırmalar",
+      "compactionCardNone": "Henüz sıkıştırma yok",
+      "compactionOpenContext": "Bağlam ayrıntıları",
       "barFooterMigrated": "Bağlam kapsülü gizli — istediğiniz zaman geri yükleyebilmeniz için ayarlar buraya taşındı.",
       "pulseSettings": "Ayarlar",
       "pulseSettingsTitle": "Antigravity Dashboard Ayarları",
@@ -9257,6 +9281,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       "barChipCache": "Bộ nhớ đệm",
       "barChipQuota": "Hạn mức",
       "barChipContext": "Ngữ cảnh",
+      "barChipCompaction": "Số lần nén",
+      "compactionCardNone": "Chưa có lần nén nào",
+      "compactionOpenContext": "Chi tiết ngữ cảnh",
       "barFooterMigrated": "Chỉ số ngữ cảnh đang ẩn. Cài đặt đã chuyển đến đây để bạn có thể hiện lại bất cứ lúc nào.",
       "pulseSettings": "Cài đặt",
       "pulseSettingsTitle": "Cài đặt Antigravity Dashboard",
@@ -10580,13 +10607,17 @@ module.exports = function createDashboardI18n(initialLanguage) {
     const ctrl=connectChoicePreference({key:'cacheHitTiers',allowed:CACHE_HIT_TIERS,fallback:false,...options});
     return {sync:ctrl.sync,choose:value=>ctrl.choose(value===true),get enabled(){return ctrl.value===true;},get error(){return ctrl.error;},dispose:ctrl.dispose};
   }
-  const BAR_CARDS=['speed','cache','quota','context'];
+  const BAR_CARDS=['speed','cache','quota','context','compaction'];
+  const LEGACY_BAR_CARDS=['speed','cache','quota','context'];
+  const DEFAULT_BAR_HIDDEN=['compaction'];
   const CONTEXT_CHIP_MODES=['rounds','label','compact'];
-  const normalizeBarOrder=value=>Array.isArray(value)&&value.length===BAR_CARDS.length&&new Set(value).size===BAR_CARDS.length&&value.every(k=>BAR_CARDS.includes(k))?[...value]:[...BAR_CARDS];
-  const normalizeBarHidden=value=>Array.isArray(value)&&value.length<BAR_CARDS.length&&new Set(value).size===value.length&&value.every(k=>BAR_CARDS.includes(k))?[...value]:[];
+  const isLegacyBarOrder=value=>Array.isArray(value)&&value.length===LEGACY_BAR_CARDS.length&&new Set(value).size===LEGACY_BAR_CARDS.length&&value.every(k=>LEGACY_BAR_CARDS.includes(k));
+  const normalizeBarOrder=value=>Array.isArray(value)&&value.length===BAR_CARDS.length&&new Set(value).size===BAR_CARDS.length&&value.every(k=>BAR_CARDS.includes(k))?[...value]:isLegacyBarOrder(value)?[...value,'compaction']:[...BAR_CARDS];
+  const normalizeBarHidden=(value,legacy=false)=>{if(!Array.isArray(value)||value.length>=BAR_CARDS.length||new Set(value).size!==value.length||!value.every(k=>BAR_CARDS.includes(k)))return [...DEFAULT_BAR_HIDDEN];if(legacy&&!value.includes('compaction')&&value.length<BAR_CARDS.length-1)return [...value,'compaction'];return [...value];};
   const normalizeContextChipMode=value=>CONTEXT_CHIP_MODES.includes(value)?value:'rounds';
   function connectBarPreferences({write,initial=null,cache=()=>{},changed=()=>{}}){
-    let order=normalizeBarOrder(initial?.order),hidden=normalizeBarHidden(initial?.hidden),contextChipMode=normalizeContextChipMode(initial?.contextChipMode);
+    const initialLegacy=isLegacyBarOrder(initial?.order);
+    let order=normalizeBarOrder(initial?.order),hidden=normalizeBarHidden(initial?.hidden,initialLegacy),contextChipMode=normalizeContextChipMode(initial?.contextChipMode);
     let epoch=0,writes=0,revision=-1,error=false,disposed=false,queue=Promise.resolve();
     const sameList=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);
     const notify=()=>{if(!disposed)changed();};
@@ -10595,8 +10626,9 @@ module.exports = function createDashboardI18n(initialLanguage) {
       if(disposed||writes||!value||typeof value!=='object'||value.error)return;
       const nextRev=Number.isSafeInteger(value.revision)?value.revision:0;
       if(nextRev<revision)return;
+      const legacy=isLegacyBarOrder(value.barOrder);
       const nextOrder=normalizeBarOrder(value.barOrder);
-      const nextHidden=normalizeBarHidden(value.barHidden);
+      const nextHidden=normalizeBarHidden(value.barHidden,legacy);
       const nextMode=normalizeContextChipMode(value.contextChipMode);
       const differs=!sameList(nextOrder,order)||!sameList(nextHidden,hidden)||nextMode!==contextChipMode;
       if(error&&epoch>0&&differs)return;
@@ -10624,7 +10656,7 @@ module.exports = function createDashboardI18n(initialLanguage) {
       });
       queue=pending;return pending;
     }
-    const reset=()=>update({barOrder:[...BAR_CARDS],barHidden:[],contextChipMode:'rounds'});
+    const reset=()=>update({barOrder:[...BAR_CARDS],barHidden:[...DEFAULT_BAR_HIDDEN],contextChipMode:'rounds'});
     return {sync,update,reset,get order(){return [...order];},get hidden(){return [...hidden];},get contextChipMode(){return contextChipMode;},get error(){return error;},dispose(){disposed=true;}};
   }
   // Straight-segment sparkline with an end point for the minimal style. Pure
@@ -11007,5 +11039,5 @@ module.exports = function createDashboardI18n(initialLanguage) {
     if(mode==='compact'&&show){const other=show==='5h'?wv:fv;if(other!==null&&other<=0.25)dot=other<=0.10?'danger':'warn';}
     return {five,week,min,show,arcValue,level,dot,dual,fiveLevel,weekLevel};
   }
-  return {quotaCycleRemaining,languages,isLanguage,get locale(){return localeName();},entitledQuotaGroups,mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeDailyWorkHours,normalizeHostUiLocalization,connectHostUiLocalization,normalizeHostSwarmLocalization,connectHostSwarmLocalization,normalizeHostNativeChinese,connectHostNativeChinese,AUTO_EXPAND_KINDS,DEFAULT_AUTO_EXPAND_KINDS,normalizeAutoExpandBlocks,connectAutoExpandBlocks,normalizeAutoExpandKinds,connectAutoExpandKinds,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeQuotaMount,connectQuotaMount,normalizeBarVisualStyle,connectBarVisualStyle,normalizeBarGithub,connectBarGithub,normalizeEstimatedCost,connectEstimatedCost,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeAccountsTab,connectAccountsTab,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeQuotaForecast,connectQuotaForecast,normalizeAccountSwitcher,connectAccountSwitcher,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizePanelTheme,connectPanelTheme,normalizePanelWallpaper,connectPanelWallpaper,PANEL_THEMES,PANEL_WALLPAPER_PRESETS,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,compositionPieSlices,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,shortEta,quotaForecast,groupQuotaPace,countdown,elapsed,resetDate,setResetZone,setResetTzLabel,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=isLanguage(value)?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
+  return {quotaCycleRemaining,languages,isLanguage,get locale(){return localeName();},entitledQuotaGroups,mountLanguagePicker,normalizeSpeedStyle,connectSpeedStyle,normalizeUsageScope,connectUsageScope,normalizeQuotaDisplay,connectQuotaDisplay,normalizeDailyWorkHours,normalizeHostUiLocalization,connectHostUiLocalization,normalizeHostSwarmLocalization,connectHostSwarmLocalization,normalizeHostNativeChinese,connectHostNativeChinese,AUTO_EXPAND_KINDS,DEFAULT_AUTO_EXPAND_KINDS,normalizeAutoExpandBlocks,connectAutoExpandBlocks,normalizeAutoExpandKinds,connectAutoExpandKinds,normalizeInlineCacheHit,connectInlineCacheHit,normalizeCacheChipMode,connectCacheChipMode,normalizeStripMode,connectStripMode,normalizeBarPlacement,connectBarPlacement,normalizeQuotaMount,connectQuotaMount,normalizeBarVisualStyle,connectBarVisualStyle,normalizeBarGithub,connectBarGithub,normalizeEstimatedCost,connectEstimatedCost,normalizeTurnFooter,connectTurnFooter,normalizeSidebarDashboard,connectSidebarDashboard,normalizeAccountsTab,connectAccountsTab,normalizeQuotaFetch,connectQuotaFetch,normalizeLiveSessions,connectLiveSessions,normalizeQuotaForecast,connectQuotaForecast,normalizeAccountSwitcher,connectAccountSwitcher,normalizeBarColors,connectBarColors,normalizeThemeMode,connectThemeMode,normalizePanelTheme,connectPanelTheme,normalizePanelWallpaper,connectPanelWallpaper,PANEL_THEMES,PANEL_WALLPAPER_PRESETS,normalizeCacheHitTone,connectCacheHitTone,normalizeCacheHitTiers,connectCacheHitTiers,BAR_CARDS,DEFAULT_BAR_HIDDEN,normalizeBarOrder,normalizeBarHidden,normalizeContextChipMode,connectBarPreferences,quotaRingView,minimalTrail,compositionPieSlices,t,rateNote,quotaGroupKind,quotaGroupLabel,chooseQuotaGroup,quotaWindows,quotaRemaining,shortEta,quotaForecast,groupQuotaPace,countdown,elapsed,resetDate,setResetZone,setResetTzLabel,errorMessage,connectPreferences,get language(){return language;},setLanguage(value){language=isLanguage(value)?value:'en';if(language!=='en')lastZh=language;},toggle(){language=language==='en'?(lastZh||'zh-TW'):'en';return language;}};
 };
