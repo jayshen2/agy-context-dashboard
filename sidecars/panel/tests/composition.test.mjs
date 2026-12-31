@@ -512,3 +512,14 @@ test('compositionDrilldownItems resolves static groups, aliases, MCP child count
   assert.equal(compositionDrilldownItems(comp,'systemTools'),null);
   assert.equal(compositionDrilldownItems(null,'rules'),null);
 });
+
+test('compositionMetrics ignores non-finite transcript part values without producing NaN segments',()=>{
+  const comp=compositionMetrics({
+    context,
+    steps:[],
+    generators:[],
+    transcript:{status:'ready',matchedSteps:3,userTokens:undefined,assistantTokens:NaN,toolTokens:null,systemTokens:Infinity},
+  });
+  assert.ok(comp.segments.length>=1);
+  assert.ok(comp.segments.every(s=>Number.isFinite(s.fraction)&&Number.isFinite(s.tokens)));
+});

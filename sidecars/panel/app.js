@@ -3828,7 +3828,7 @@ function refresh(force = false, {usageSync=false}={}) {
     if (force) params.set('force','1');
     if (needContextDetail) { params.set('contextDetail','1'); lastContextDetailAt = Date.now(); }
     if (usageSync) params.set('usageSync','1');
-    if (panelView === 'sessions') params.set('includeLiveSessions','1');
+    if (viewVisible('sessions')) params.set('includeLiveSessions','1');
     if (didSyncUsageScope || localGet('ag-pulse-usage-scope')) params.set('usageScope', usageScope.scope);
     const response = await transportFetch(`/api/metrics?${params}`,{cache:'no-store'});
     if (!response.ok) throw new Error(t('panelUnavailable'));

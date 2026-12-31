@@ -258,3 +258,19 @@ test('extractLiveActivity detects approval blocker and ignores trailing system m
   assert.equal(extracted.waitingBlocker?.kind, 'approval');
   assert.match(extracted.waitingBlocker?.detail || '', /rm -rf/);
 });
+
+test('buildRunningSessions reads real MetricsStore latestTps and context.usedFraction fields and panel scroll mode requests live sessions', async () => {
+  const now = Date.parse('2026-12-08T10:30:00Z');
+  const cid = '55555555-5555-5555-5555-555555555555';
+  const list = buildRunningSessions({
+    summaries: [{ id: cid, title: 'Real schema session', status: 'CASCADE_RUN_STATUS_RUNNING', createdAt: '2026-12-08T10:25:00Z', stepCount: 6, isSubagent: false }],
+    sessions: new Map([[cid, { data: { latestTps: 88.46, tps: 41.2, context: { usedFraction: 0.637 } } }]]),
+    now,
+  });
+  assert.equal(list.length, 1);
+  assert.equal(list[0].tps, 88.5);
+  assert.equal(list[0].contextPercent, 64);
+
+  const appSrc = await readFile(new URL('../app.js', import.meta.url), 'utf8');
+  assert.ok(appSrc.includes("if (viewVisible('sessions')) params.set('includeLiveSessions','1');"));
+});
