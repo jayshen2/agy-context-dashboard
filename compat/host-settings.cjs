@@ -552,6 +552,7 @@ module.exports = function createHostSettings({
     void turnFooter?.choose?.(true);
     void estimatedCost?.choose?.(true);
     void sidebarDashboard?.choose?.(true);
+    void accountsTab?.choose?.(true);
     void quotaFetch?.choose?.(true);
     void liveSessions?.choose?.(true);
     void quotaForecast?.choose?.(true);

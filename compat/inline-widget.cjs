@@ -98,7 +98,6 @@ module.exports = function installAgPulseInlineWidget() {
     for(const g of rootEl.querySelectorAll('[data-quota-reset-tz-group]'))hidden(g,primary==='countdown');
     for(const b of rootEl.querySelectorAll('[data-quota-reset-tz]'))attribute(b,'aria-pressed',b.dataset.quotaResetTz===activeTz);
   };
-  let stepsDrawerOpen=false,pendingCompact=null,compactPollTimer=0,compactDispatching=false;
   const setCompositionView=next=>{
     const normalized=COMPOSITION_VIEWS.includes(next)?next:'pie';
     if(compositionView===normalized)return;
@@ -736,6 +735,7 @@ module.exports = function installAgPulseInlineWidget() {
   let composer=null,usageDashboard=null,updateMenu=null;
   let cardLanguagePicker=null,settingsLanguagePicker=null;
   let remoteSessionNote=null,languageRow=null,settingsDialog=null,settingsOpen=false,settingsTrigger=null,settingsHighlightTimer=0,hideCardGithubPop=null,saveNote=null,lastBarLayoutSig='',lastFooterHost='context',lastSettingsSig='',draggingChipId=null;
+  let stepsDrawerOpen=false,pendingCompact=null,compactPollTimer=0,compactDispatching=false;
   let stickyRemoteHost=null;
   const detectRemoteHost=()=>{
     if(surface&&typeof surface.remoteHost==='function'){
@@ -895,6 +895,7 @@ module.exports = function installAgPulseInlineWidget() {
     stopDensityMotion();densityFrame=null;densityProbe=null;
     manualRequest=null;hoverQuotaRequest=null;lastQuotaHoverAt=0;quotaSigCache=null;setQuotaBusy(false);
     emptyCompact=true;hasContextPercent=false;springNextExpand=false;suppressNextMotion=false;swarmRosterFilter='active';
+    stepsDrawerOpen=false;pendingCompact=null;clearTimeout(compactPollTimer);compactPollTimer=0;
     if(!id){hydrated=true;seenEmptySession=true;}
     else if(prevId===null&&seenEmptySession){hydrated=false;}
     else{hydrated=false;seenEmptySession=false;}
@@ -1769,6 +1770,7 @@ module.exports = function installAgPulseInlineWidget() {
   function park(){
     if(composer?.kind)parkedKind=composer.kind;
     stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;resizeObserver?.disconnect();modelObserver?.disconnect();
+    clearTimeout(compactPollTimer);compactPollTimer=0;
     if(leftNode?.isConnected)leftNode.remove();
     leftThemeController?.dispose();leftThemeController=null;
     if(!node)return;
@@ -1778,7 +1780,7 @@ module.exports = function installAgPulseInlineWidget() {
   }
   function dispose(){
     instDisposed=true;requestEpoch++;pending=false;refreshRequest=null;manualRequest=null;hoverQuotaRequest=null;
-    clearTimeout(hoverTimer);clearTimeout(openTimer);hideTurnPopover();stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;
+    clearTimeout(hoverTimer);clearTimeout(openTimer);clearTimeout(compactPollTimer);compactPollTimer=0;pendingCompact=null;compactDispatching=false;stepsDrawerOpen=false;hideTurnPopover();stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;
     resizeObserver?.disconnect();modelObserver?.disconnect();themeController?.dispose();leftThemeController?.dispose();hide();
     usageDashboard?.dispose();usageDashboard=null;updateMenu?.dispose();updateMenu=null;themeController=null;leftThemeController=null;
     cardLanguagePicker?.dispose();cardLanguagePicker=null;settingsLanguagePicker?.dispose();settingsLanguagePicker=null;
@@ -2292,6 +2294,11 @@ module.exports = function installAgPulseInlineWidget() {
       void quotaMount.choose('bar');
       void barVisualStyle.choose('pill');
       void barGithub.choose(true);
+      void turnFooter.choose(true);
+      void estimatedCost.choose(true);
+      void quotaFetch.choose(true);
+      void liveSessions.choose(true);
+      void quotaForecast.choose(true);
       void autoExpandBlocks.choose(false);
       void autoExpandKinds.choose([...language.DEFAULT_AUTO_EXPAND_KINDS]);
       void accountSwitcher.choose(false);
@@ -4528,7 +4535,7 @@ module.exports = function installAgPulseInlineWidget() {
   const timerId=setInterval(()=>{mount();if(!instances.length)pollHostPrefs();for(const inst of instances)inst.poll();},1000);
   window.__agPulseDispose=()=>{
     disposed=true;hostI18nEpoch++;
-    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();hostUiLocalization.dispose();hostSwarmLocalization.dispose();autoExpandBlocks.dispose();autoExpandKinds.dispose();stopAutoExpandBlocks();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();cacheHitTone.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();quotaMount.dispose();barGithub.dispose();turnFooter.dispose();estimatedCost.dispose();sidebarDashboard.dispose();accountsTab.dispose();quotaFetch.dispose();liveSessions.dispose();quotaForecast.dispose();accountSwitcher.dispose();hostNativeChinese.dispose();hostI18n?.dispose();hostSettings?.dispose();menuPatch?.dispose?.();delete window.__agPulseOnPreferences;
+    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();speedStyle.dispose();usageScope.dispose();quotaDisplay.dispose();hostUiLocalization.dispose();hostSwarmLocalization.dispose();autoExpandBlocks.dispose();autoExpandKinds.dispose();stopAutoExpandBlocks();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();panelThemePref.dispose();panelWallpaperPref.dispose();cacheHitTone.dispose();cacheHitTiers.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();quotaMount.dispose();barVisualStyle.dispose();barGithub.dispose();turnFooter.dispose();estimatedCost.dispose();sidebarDashboard.dispose();accountsTab.dispose();quotaFetch.dispose();liveSessions.dispose();quotaForecast.dispose();accountSwitcher.dispose();hostNativeChinese.dispose();hostI18n?.dispose();hostSettings?.dispose();menuPatch?.dispose?.();delete window.__agPulseOnPreferences;
     for(const el of document.querySelectorAll('[data-ag-pulse-turn-footer]'))el.remove();
     document.getElementById('ag-pulse-turn-footer-style')?.remove();
     for(const inst of instances.splice(0))inst.dispose();
