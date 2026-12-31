@@ -353,13 +353,14 @@ class Ctx:
             return self._which(name)
         return shutil.which(name, path=self.env.get('PATH') or None)
 
-    def run(self, argv, timeout):
+    def run(self, argv, timeout, *, encoding=None):
         if self._run is not None:
             return self._run(list(argv), timeout)
-        kwargs = {}
+        kwargs = {'errors': 'replace'}
         if self.platform == 'win32':
             kwargs['creationflags'] = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
-            kwargs['windowsHide'] = True
+        if encoding:
+            kwargs['encoding'] = encoding
         result = subprocess.run(
             list(argv), capture_output=True, text=True,
             timeout=max(0.2, timeout), check=False, env=self.env, **kwargs,
@@ -556,8 +557,13 @@ class Ctx:
                 return None
             try:
                 if self.platform == 'win32':
-                    script = f"(Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}').CommandLine"
-                    code, stdout = self.run(['powershell', '-NoProfile', '-Command', script], self.budget(3))
+                    script = (
+                        '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); '
+                        '$OutputEncoding = [Console]::OutputEncoding; '
+                        f"(Get-CimInstance Win32_Process -Filter 'ProcessId={int(pid)}').CommandLine"
+                    )
+                    code, stdout = self.run(['powershell', '-NoProfile', '-Command', script],
+                                            self.budget(3), encoding='utf-8')
                 else:
                     code, stdout = self.run(['/bin/ps', '-ww', '-p', str(int(pid)), '-o', 'command='], self.budget(3))
             except (OSError, subprocess.SubprocessError, ValueError):
@@ -580,8 +586,8 @@ class Ctx:
         """Pids whose sockets doctor must resolve (panel plus IDE lineage rows)."""
         def build():
             pids = set()
-            owner = self.owner_record
-            if isinstance(owner.get('pid'), int):
+            owner = self.owner_record()
+            if isinstance(owner, dict) and isinstance(owner.get('pid'), int):
                 pids.add(owner['pid'])
             for row in self.process_rows() or ():
                 pid = row.get('pid')
@@ -601,10 +607,14 @@ class Ctx:
         def build():
             try:
                 if self.platform == 'win32':
-                    script = ('Get-CimInstance Win32_Process | '
-                              'Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress')
+                    script = (
+                        '[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); '
+                        '$OutputEncoding = [Console]::OutputEncoding; '
+                        'Get-CimInstance Win32_Process | '
+                        'Select-Object ProcessId,ParentProcessId,Name,CommandLine | ConvertTo-Json -Compress'
+                    )
                     code, stdout = self.run(['powershell.exe', '-NoProfile', '-NonInteractive', '-Command', script],
-                                            self.budget(8))
+                                            self.budget(8), encoding='utf-8')
                     if code != 0 or not stdout.strip():
                         return None
                     parsed = json.loads(stdout.strip().lstrip('\ufeff'))
@@ -1483,17 +1493,26 @@ def _check_dev_data(ctx):
 
 def _check_update_transaction(ctx):
     plugin = ctx.plugin_dir()
-    transaction = plugin / '.antigravity-pulse-update-transaction'
-    backups = plugin / '.antigravity-pulse-update-backups'
+    plugins_dir = ctx.plugins_dir()
+    candidates = (
+        ('transaction', (plugins_dir / '.antigravity-pulse-update-transaction',
+                         plugin / '.antigravity-pulse-update-transaction')),
+        ('backups', (plugins_dir / '.antigravity-pulse-update-backups',
+                     plugin / '.antigravity-pulse-update-backups')),
+    )
     evidence = {}
     present = []
-    for label, path in (('transaction', transaction), ('backups', backups)):
-        if ctx.exists(path):
+    transaction_path = None
+    for label, paths in candidates:
+        found = next((path for path in paths if ctx.exists(path)), None)
+        if found is not None:
             present.append(label)
-            evidence[f'{label}AgeSeconds'] = _age_seconds(path, ctx.now)
-    journal = transaction / 'journal.json'
+            evidence[f'{label}AgeSeconds'] = _age_seconds(found, ctx.now)
+            if label == 'transaction':
+                transaction_path = found
+    journal = (transaction_path / 'journal.json') if transaction_path is not None else None
     evidence = _evidence(pluginDirectory=plugin, entries=present or None,
-                         journalPresent=ctx.exists(journal) if ctx.exists(transaction) else None,
+                         journalPresent=ctx.exists(journal) if journal is not None else None,
                          **evidence)
     if not present:
         return 'pass', 'no update transaction or staging directory left behind', evidence, []
@@ -1727,7 +1746,7 @@ def _check_cli_render(ctx):
     argv = [node['path'], str(script), '--preview', '--json', '--no-color']
     evidence = _evidence(script=script, renderedFromSource=from_source, node=node['path'])
     try:
-        code, stdout = ctx.run(argv, ctx.budget(10))
+        code, stdout = ctx.run(argv, ctx.budget(10), encoding='utf-8')
     except (OSError, subprocess.SubprocessError, ValueError) as error:
         kind = 'timeout' if isinstance(error, subprocess.TimeoutExpired) else _os_error_text(error)
         if kind == 'timeout':

@@ -397,3 +397,52 @@ test('RuntimeUi surfaces debug-port-disabled diagnosis on ENOENT and clears it u
   assert.equal('launchConfigured' in ui.health, false);
   await ui.stop();
 });
+
+test('Windows PowerShell shortcut helper decodes UTF-8 stdin and repairs non-ASCII paths cleanly', async () => {
+  const src = await readFile(new URL('../../../compat/launch-config.mjs', import.meta.url), 'utf8');
+  assert.ok(src.includes('[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)'));
+  assert.ok(src.includes('[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)'));
+  if (process.platform !== 'win32') return;
+
+  const { execFile } = await import('node:child_process');
+  const dir = await mkdtemp(join(tmpdir(), 'pulse-win-zh-张三-'));
+  try {
+    const home = join(dir, '用户主页');
+    const desktop = join(home, '桌面');
+    await mkdir(desktop, { recursive: true });
+    const target = join(dir, 'Antigravity.exe');
+    await writeFile(target, '');
+    const lnk = join(desktop, 'Antigravity.lnk');
+    const createScript = [
+      "$ErrorActionPreference = 'Stop'",
+      '[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)',
+      '$p = [Console]::In.ReadToEnd() | ConvertFrom-Json',
+      '$ws = New-Object -ComObject WScript.Shell',
+      '$s = $ws.CreateShortcut($p.lnk)',
+      '$s.TargetPath = $p.target',
+      '$s.Arguments = ""',
+      '$s.Save()',
+    ].join('\n');
+    const enc = Buffer.from(createScript, 'utf16le').toString('base64');
+    await new Promise((resolvePromise, rejectPromise) => {
+      const child = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', enc],
+        { windowsHide: true, timeout: 10000 }, error => (error ? rejectPromise(error) : resolvePromise()));
+      child.stdin.end(JSON.stringify({ lnk, target }), 'utf8');
+    });
+
+    const settingsPath = join(dir, 'settings.json');
+    const repaired = await ensureDesktopLaunchConfig({
+      platform: 'win32',
+      home,
+      env: {},
+      desktopDir: desktop,
+      settingsPath,
+    });
+    assert.equal(repaired.configured, true);
+    assert.equal(repaired.repaired, true);
+    const after = parseLnkBuffer(await readFile(lnk));
+    assert.equal(after.args, '--remote-debugging-port=0 --remote-debugging-address=127.0.0.1');
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
