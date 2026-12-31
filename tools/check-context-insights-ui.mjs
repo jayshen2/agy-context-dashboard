@@ -1265,16 +1265,25 @@ try {
   assert.equal(await widePage.locator('#panel-context-composition').evaluate(el => el.classList.contains('has-hover')), true);
   assert.ok(await widePage.locator('#panel-composition-legend .composition-legend-item.is-seg-active').count() >= 1);
 
-  // Hovering a static-injection legend item opens the scrollable drilldown popover (#204)
+  // Clicking (or pressing Enter/Space on) a static-injection legend item expands an inline accordion (#259)
+  assert.equal(await widePage.locator('#panel-composition-popover').count(), 0, 'legacy floating panel popover must be removed');
   const panelDrillTarget = widePage.locator('#panel-composition-legend .composition-legend-item[data-drilldown-id]').first();
   assert.equal(await panelDrillTarget.count(), 1, 'Panel legend marks drilldown-capable categories');
   assert.equal(await panelDrillTarget.locator('.has-drilldown').count(), 1);
+  assert.equal(await panelDrillTarget.locator('.comp-drill-chev').count(), 1, 'Panel legend item displays chevron indicator');
+  const panelDrillId = await panelDrillTarget.getAttribute('data-drilldown-id');
+  const panelAcc = widePage.locator(`#panel-composition-legend [data-drilldown-panel="${panelDrillId}"]`);
   await panelDrillTarget.hover();
-  const panelPopover = widePage.locator('#panel-composition-popover');
-  await panelPopover.waitFor({ state: 'visible' });
-  assert.ok(await panelPopover.locator('.comp-pop-row').count() >= 1, 'Drilldown popover lists concrete items');
-  await widePage.keyboard.press('Escape');
-  await panelPopover.waitFor({ state: 'hidden' });
+  assert.equal(await panelAcc.isVisible(), false, 'Hovering panel legend item must not open inline accordion');
+  await panelDrillTarget.click();
+  await panelAcc.waitFor({ state: 'visible' });
+  assert.equal(await panelDrillTarget.getAttribute('aria-expanded'), 'true');
+  assert.ok(await panelAcc.locator('.comp-accordion-row').count() >= 1, 'Inline accordion lists concrete items');
+  // Keyboard Space collapses cleanly
+  await panelDrillTarget.focus();
+  await widePage.keyboard.press(' ');
+  await panelAcc.waitFor({ state: 'hidden' });
+  assert.equal(await panelDrillTarget.getAttribute('aria-expanded'), 'false');
 
   await widePage.locator('#panel-composition-top > summary').click();
   assert.equal(await widePage.locator('#panel-composition-top-list .composition-top-row').count(), 5, 'Top items section lists top 5 config entries');

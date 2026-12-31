@@ -278,6 +278,7 @@ function setInspectedConversation(id, title = ''){
   inspectedConversationTitle=id&&typeof title==='string'?title.trim():'';
   swarmRosterFilter='active';
   expandedDrilldownMore.clear();
+  expandedCompositionAccordions.clear();
   auditOpen=false;auditData=null;auditConvId=null;auditError=null;highlightedStepIndex=null;
   renderAuditSection();
   lastContextDetailAt=0;
@@ -1449,85 +1450,65 @@ function renderTokenBaseDrilldown(customization) {
 }
 
 let compCopyTimer = null;
-let compPopoverHideTimer = null;
-let compPopoverBound = false;
-function hideCompositionPopover() {
-  clearTimeout(compPopoverHideTimer);
-  compPopoverHideTimer = null;
-  const pop = $('panel-composition-popover');
-  if (pop) {
-    pop.hidden = true;
-    delete pop.dataset.activeId;
-  }
+const expandedCompositionAccordions = new Set();
+let lastCompositionConvId = null;
+function makePanelDrillChevron() {
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('class', 'comp-drill-chev');
+  svg.setAttribute('viewBox', '0 0 12 12');
+  svg.setAttribute('aria-hidden', 'true');
+  const path = document.createElementNS(NS, 'path');
+  path.setAttribute('d', 'M4.5 2.5 8 6l-3.5 3.5');
+  svg.append(path);
+  return svg;
 }
-function scheduleHideCompositionPopover() {
-  clearTimeout(compPopoverHideTimer);
-  compPopoverHideTimer = setTimeout(hideCompositionPopover, 140);
-}
-function ensureCompositionPopoverEvents() {
-  if (compPopoverBound) return;
-  const pop = $('panel-composition-popover');
-  if (!pop) return;
-  compPopoverBound = true;
-  pop.addEventListener('pointerenter', () => { clearTimeout(compPopoverHideTimer); });
-  pop.addEventListener('pointerleave', () => scheduleHideCompositionPopover());
-  window.addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) hideCompositionPopover(); });
-  window.addEventListener('scroll', () => { if (!pop.hidden) hideCompositionPopover(); }, true);
-}
-function showCompositionPopover(anchorEl, composition, segId) {
-  const pop = $('panel-composition-popover');
-  if (!pop || !anchorEl) return;
-  const data = compositionDrilldownItems(composition, segId);
-  if (!data || !data.items.length) { hideCompositionPopover(); return; }
-  ensureCompositionPopoverEvents();
-  clearTimeout(compPopoverHideTimer);
+function buildPanelAccordionPanel(drilldownData, segId, panelId, expanded) {
+  const panel = document.createElement('div');
+  panel.className = 'comp-accordion-panel';
+  panel.id = panelId;
+  panel.setAttribute('role', 'region');
+  panel.dataset.drilldownPanel = segId;
+  panel.hidden = !expanded;
   const head = document.createElement('div');
-  head.className = 'comp-pop-head';
-  const titleWrap = document.createElement('span');
-  titleWrap.className = 'comp-pop-title';
-  const dot = document.createElement('i');
-  dot.className = `composition-legend-dot composition-seg-${segId}`;
-  dot.setAttribute('aria-hidden', 'true');
-  titleWrap.append(dot, Object.assign(document.createElement('span'), { textContent: t(COMP_LABELS[segId] || 'compositionTitle') }));
-  const meta = Object.assign(document.createElement('span'), {
-    className: 'comp-pop-meta',
-    textContent: `${t('compositionDrilldownCount', { n: smallCount(data.items.length) })} · ${compact(data.totalTokens)}`,
-  });
-  head.append(titleWrap, meta);
+  head.className = 'comp-accordion-head';
+  const meta = document.createElement('span');
+  meta.textContent = `${t('compositionDrilldownCount', { n: smallCount(drilldownData.items.length) })} · ${compact(drilldownData.totalTokens)}`;
+  head.append(meta);
   const list = document.createElement('div');
-  list.className = 'comp-pop-list';
-  for (const entry of data.items) {
+  list.className = 'comp-accordion-list';
+  for (const entry of drilldownData.items) {
     const row = document.createElement('div');
-    row.className = 'comp-pop-row';
+    row.className = 'comp-accordion-row';
     const fill = document.createElement('i');
-    fill.className = 'comp-pop-fill';
+    fill.className = 'comp-accordion-fill';
     fill.style.width = `${Math.min(100, Math.max(0, Math.round((entry.share || 0) * 100)))}%`;
-    const labelText = data.kind === 'breakdown'
+    const labelText = drilldownData.kind === 'breakdown'
       ? t(COMP_LABELS[entry.id] || 'compositionTitle')
       : (entry.childCount ? `${entry.displayName} (${smallCount(entry.childCount)})` : entry.displayName);
-    const nameEl = Object.assign(document.createElement('span'), { className: 'comp-pop-name', textContent: labelText });
+    const nameEl = Object.assign(document.createElement('span'), { className: 'comp-accordion-name', textContent: labelText });
     if (entry.name) setAttr(row, 'title', `${entry.name}: ${count(entry.tokens)} ${tokUnit(entry.tokens)}`);
     const pctVal = Math.round((entry.share || 0) * 100);
     const valEl = Object.assign(document.createElement('span'), {
-      className: 'comp-pop-val',
+      className: 'comp-accordion-val',
       textContent: `${compact(entry.tokens)} · ${pctVal === 0 ? '<1' : pctVal}%`,
     });
     row.append(fill, nameEl, valEl);
     list.append(row);
   }
-  pop.replaceChildren(head, list);
-  pop.dataset.activeId = segId;
-  pop.hidden = false;
-  const rect = anchorEl.getBoundingClientRect();
-  const popRect = pop.getBoundingClientRect();
-  const vw = window.innerWidth || 360, vh = window.innerHeight || 600;
-  const left = Math.max(8, Math.min(rect.left, vw - popRect.width - 8));
-  const preferBelow = rect.bottom + 6 + popRect.height <= vh - 8 || rect.top < popRect.height + 14;
-  const top = preferBelow
-    ? Math.min(vh - popRect.height - 8, rect.bottom + 6)
-    : Math.max(8, rect.top - popRect.height - 6);
-  pop.style.left = `${Math.round(left)}px`;
-  pop.style.top = `${Math.round(top)}px`;
+  panel.append(head, list);
+  return panel;
+}
+function togglePanelCompositionAccordion(segId) {
+  if (!segId) return;
+  const nextOpen = !expandedCompositionAccordions.has(segId);
+  if (nextOpen) expandedCompositionAccordions.add(segId);
+  else expandedCompositionAccordions.delete(segId);
+  const legend = $('panel-composition-legend');
+  if (legend) {
+    for (const trigger of legend.querySelectorAll(`[data-drilldown-id="${segId}"]`)) setAttr(trigger, 'aria-expanded', String(nextOpen));
+    for (const panel of legend.querySelectorAll(`[data-drilldown-panel="${segId}"]`)) panel.hidden = !nextOpen;
+  }
 }
 function renderPanelPieReadout(segId = null) {
   const box = $('panel-composition-pie-readout');
@@ -1600,11 +1581,15 @@ function renderContextComposition(composition) {
     hidden('panel-composition-meter', compositionView === 'map' || compositionView === 'pie');
     hidden('panel-composition-pie', compositionView !== 'pie');
     hidden('panel-composition-matrix', compositionView !== 'map');
+    const curCompCid = String(activeConversationId() || snapshot?.speed?.conversationId || '').toLowerCase();
+    if (curCompCid && curCompCid !== lastCompositionConvId) {
+      if (lastCompositionConvId !== null) expandedCompositionAccordions.clear();
+      lastCompositionConvId = curCompCid;
+    }
     const sig = JSON.stringify([composition.segments, composition.usedTokens, composition.maxTokens, composition.source, composition.chatBreakdown || null, composition.customization?.budget ?? null, composition.customization?.drilldown ?? null, compositionView, language.language]);
     if (meter && meter.dataset.signature !== sig) {
       meter.dataset.signature = sig;
       setCompositionHover(null);
-      hideCompositionPopover();
       const visibleRaw = composition.segments.filter(s => s.fraction > 0 && s.tokens > 0);
       const nonRemSorted = visibleRaw.filter(s => s.id !== 'remaining').sort((a, b) => b.fraction - a.fraction);
       const remSeg = visibleRaw.find(s => s.id === 'remaining');
@@ -1720,7 +1705,8 @@ function renderContextComposition(composition) {
       }
       if (legend) {
         legend.classList.toggle('is-list', compositionView === 'list');
-        legend.replaceChildren(...nonRemSorted.map(seg => {
+        const legendNodes = [];
+        for (const seg of nonRemSorted) {
           const item = document.createElement('span');
           item.className = 'composition-legend-item';
           const left = document.createElement('span');
@@ -1734,6 +1720,8 @@ function renderContextComposition(composition) {
           nameSpan.className = drilldownData ? 'composition-legend-name has-drilldown' : 'composition-legend-name';
           nameSpan.textContent = t(COMP_LABELS[seg.id] || 'compositionTitle');
           left.append(dot, nameSpan);
+          const rightWrap = document.createElement('span');
+          rightWrap.className = 'composition-legend-right';
           const right = document.createElement('span');
           right.className = 'composition-legend-val';
           if (compositionView === 'list') {
@@ -1742,19 +1730,32 @@ function renderContextComposition(composition) {
           } else {
             right.textContent = `${compact(seg.tokens)} · ${pctText}`;
           }
-          item.append(left, right);
+          rightWrap.append(right);
+          item.append(left, rightWrap);
           setAttr(item, 'title', tipFor(seg));
           bindHover(item, seg.id);
+          legendNodes.push(item);
           if (drilldownData) {
+            const panelId = `panel-comp-acc-${seg.id}`;
+            const isOpen = expandedCompositionAccordions.has(seg.id);
+            rightWrap.append(makePanelDrillChevron());
             item.dataset.drilldownId = seg.id;
+            item.setAttribute('role', 'button');
             item.tabIndex = 0;
-            item.addEventListener('pointerenter', () => showCompositionPopover(item, composition, seg.id));
-            item.addEventListener('pointerleave', () => scheduleHideCompositionPopover());
-            item.addEventListener('focusin', () => showCompositionPopover(item, composition, seg.id));
-            item.addEventListener('focusout', () => scheduleHideCompositionPopover());
+            item.setAttribute('aria-expanded', String(isOpen));
+            item.setAttribute('aria-controls', panelId);
+            item.addEventListener('click', e => { e.stopPropagation(); togglePanelCompositionAccordion(seg.id); });
+            item.addEventListener('keydown', e => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                e.stopPropagation();
+                togglePanelCompositionAccordion(seg.id);
+              }
+            });
+            legendNodes.push(buildPanelAccordionPanel(drilldownData, seg.id, panelId, isOpen));
           }
-          return item;
-        }));
+        }
+        legend.replaceChildren(...legendNodes);
       }
     }
     const topItems = extractTopContextItems(composition, 5);

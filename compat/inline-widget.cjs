@@ -736,6 +736,7 @@ module.exports = function installAgPulseInlineWidget() {
   let composer=null,usageDashboard=null,updateMenu=null;
   let cardLanguagePicker=null,settingsLanguagePicker=null;
   let remoteSessionNote=null,languageRow=null,settingsDialog=null,settingsOpen=false,settingsTrigger=null,settingsHighlightTimer=0,hideCardGithubPop=null,saveNote=null,lastBarLayoutSig='',lastFooterHost='context',lastSettingsSig='',draggingChipId=null;
+  const expandedCompositionAccordions=new Set();
   let stickyRemoteHost=null;
   const detectRemoteHost=()=>{
     if(surface&&typeof surface.remoteHost==='function'){
@@ -895,6 +896,7 @@ module.exports = function installAgPulseInlineWidget() {
     stopDensityMotion();densityFrame=null;densityProbe=null;
     manualRequest=null;hoverQuotaRequest=null;lastQuotaHoverAt=0;quotaSigCache=null;setQuotaBusy(false);
     emptyCompact=true;hasContextPercent=false;springNextExpand=false;suppressNextMotion=false;swarmRosterFilter='active';
+    expandedCompositionAccordions.clear();
     if(!id){hydrated=true;seenEmptySession=true;}
     else if(prevId===null&&seenEmptySession){hydrated=false;}
     else{hydrated=false;seenEmptySession=false;}
@@ -1503,7 +1505,7 @@ module.exports = function installAgPulseInlineWidget() {
   const isRemoteFallback=()=>data?.remoteSession?.mode==='fallback';
   const effectiveHiddenSet=()=>{if(isRemoteFallback())return new Set(['speed','cache','context','compaction']);const s=new Set(barPrefs.hidden);if(!quotaFetch.enabled&&s.size<barPrefs.order.length-1)s.add('quota');return s;};
   const footerHostCard=()=>{const hiddenSet=effectiveHiddenSet();if(!hiddenSet.has('context'))return 'context';const vis=barPrefs.order.filter(id=>!hiddenSet.has(id));return vis[vis.length-1]||'quota';};
-  const cardEngaged=()=>Boolean(cardLanguagePicker?.isOpen()||root?.activeElement?.matches(':focus-visible')||leftRoot?.activeElement?.matches(':focus-visible')||(guideOpened&&!guideDismissed&&cardName===footerHostCard()&&root?.activeElement?.matches('[data-language-picker]'))||node?.matches(':hover')||(leftNode?.isConnected&&leftNode.matches(':hover'))||root?.querySelector('.card:not([hidden]):hover')||root?.querySelector('#composition-drilldown-popover:not([hidden]):hover')||root?.querySelector('#card-github-popover:not([hidden]):hover'));
+  const cardEngaged=()=>Boolean(cardLanguagePicker?.isOpen()||root?.activeElement?.matches(':focus-visible')||leftRoot?.activeElement?.matches(':focus-visible')||(guideOpened&&!guideDismissed&&cardName===footerHostCard()&&root?.activeElement?.matches('[data-language-picker]'))||node?.matches(':hover')||(leftNode?.isConnected&&leftNode.matches(':hover'))||root?.querySelector('.card:not([hidden]):hover')||root?.querySelector('#card-github-popover:not([hidden]):hover'));
   function cardVisibility(element,visible){
     if(visible){hidden(element,false);if(element.hasAttribute('popover')&&!element.matches(':popover-open'))element.showPopover();}
     else {if(element.hasAttribute('popover')&&element.matches(':popover-open'))element.hidePopover();hidden(element,true);}
@@ -1573,7 +1575,6 @@ module.exports = function installAgPulseInlineWidget() {
     if(cardName==='live')liveNavNotice=null;
     cardLanguagePicker?.close(false);
     if(force)hideTurnPopover();
-    hideCompDrilldownPopover();
     hideCardGithubPop?.();
     clearTimeout(openTimer);openTimer=null;
     clearTimeout(hoverTimer);hoverTimer=null;
@@ -1588,7 +1589,6 @@ module.exports = function installAgPulseInlineWidget() {
     for(const other of instances){if(other.node!==node)other.hide();other.closeSettings?.({restoreFocus:false});}
     if(settingsOpen)closeSettingsModal({restoreFocus:false});
     hideTurnPopover();
-    hideCompDrilldownPopover();
     hideCardGithubPop?.();
     clearTimeout(hoverTimer);hoverTimer=null;
     clearTimeout(openTimer);openTimer=null;
@@ -1784,6 +1784,7 @@ module.exports = function installAgPulseInlineWidget() {
     cardLanguagePicker?.dispose();cardLanguagePicker=null;settingsLanguagePicker?.dispose();settingsLanguagePicker=null;
     if(settingsOpen)closeSettingsModal({restoreFocus:false});
     clearTimeout(settingsHighlightTimer);settingsHighlightTimer=0;
+    expandedCompositionAccordions.clear();
     remoteSessionNote=languageRow=settingsDialog=settingsTrigger=saveNote=null;settingsOpen=false;lastBarLayoutSig='';lastFooterHost='context';lastSettingsSig='';draggingChipId=null;
     leftNode?.remove();leftNode=null;leftRoot=null;
     node?.remove();node=null;root=null;
@@ -2075,13 +2076,13 @@ module.exports = function installAgPulseInlineWidget() {
       .context-composition.has-hover .composition-meter i:not(.is-seg-active),.context-composition.has-hover .composition-pie-slice:not(.is-seg-active),.context-composition.has-hover .composition-legend-item:not(.is-seg-active){opacity:.26}
       .context-composition.has-hover .composition-pie-slice.is-seg-active{transform:scale(1.045);filter:brightness(1.08)}
       .composition-seg-user,.composition-seg-chatMessages{background:var(--pulse-seg-chat);fill:var(--pulse-seg-chat)}.composition-seg-tool,.composition-seg-tools,.composition-seg-systemTools{background:var(--pulse-seg-tool);fill:var(--pulse-seg-tool)}.composition-seg-system,.composition-seg-systemPrompt,.composition-seg-compactionSummary{background:var(--pulse-seg-system);fill:var(--pulse-seg-system)}.composition-seg-customization,.composition-seg-group-rules,.composition-seg-rules{background:var(--pulse-seg-rules);fill:var(--pulse-seg-rules)}.composition-seg-group-skills,.composition-seg-skills{background:var(--pulse-seg-skills);fill:var(--pulse-seg-skills)}.composition-seg-group-subagents,.composition-seg-subagents,.composition-seg-subagentNotifications{background:var(--pulse-seg-subagents);fill:var(--pulse-seg-subagents)}.composition-seg-plugins{background:var(--pulse-seg-plugins);fill:var(--pulse-seg-plugins)}.composition-seg-group-mcp,.composition-seg-mcpTools{background:var(--pulse-seg-mcp);fill:var(--pulse-seg-mcp)}.composition-seg-thinking{background:var(--pulse-seg-thinking);fill:var(--pulse-seg-thinking)}.composition-seg-reply{background:var(--pulse-seg-reply);fill:var(--pulse-seg-reply)}.composition-seg-assistant{background:var(--pulse-seg-assistant);fill:var(--pulse-seg-assistant)}.composition-seg-other{background:var(--pulse-seg-other);fill:var(--pulse-seg-other)}.composition-seg-configGroup{background:#818cf8;fill:#818cf8}:host([data-pulse-theme="light"]) .composition-seg-configGroup{background:#6366f1;fill:#6366f1}.composition-seg-remaining{background:var(--pulse-track);fill:var(--pulse-track)}
-      .composition-list{display:flex;flex-direction:column;gap:4px;margin-top:8px}.composition-list[hidden]{display:none}.composition-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:1.35}.composition-row-label{display:inline-flex;align-items:center;gap:7px;color:var(--pulse-label);min-width:0}.composition-row-dot{width:7px;height:7px;border-radius:50%;flex:none}.composition-row-pct{font-variant-numeric:tabular-nums;color:var(--pulse-foreground);font-weight:500;white-space:nowrap}
-      .composition-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:9px;font-size:12px;line-height:1.35;color:var(--pulse-label);font-variant-numeric:tabular-nums}.composition-legend[hidden]{display:none}.composition-legend-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0}.composition-legend-left{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow:hidden}.composition-legend-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.has-drilldown{border-bottom:1px dotted color-mix(in srgb,currentColor 55%,transparent);cursor:help}.composition-legend-item[data-drilldown-id]:focus-visible,.composition-row[data-drilldown-id]:focus-visible{outline:1.5px solid var(--pulse-accent);outline-offset:2px;border-radius:4px}.composition-legend-val{font-size:12.5px;color:var(--pulse-foreground);font-weight:600;white-space:nowrap;flex:none}.composition-legend-dot{width:8px;height:8px;border-radius:2.5px;flex:none}
-      .comp-drilldown-popover{position:fixed;inset:auto;margin:0;z-index:2147483050;width:min(288px,calc(100vw - 16px));max-height:260px;display:flex;flex-direction:column;gap:5px;padding:8px 9px;border-radius:10px;background:var(--pulse-card);border:1px solid var(--pulse-border);box-shadow:0 8px 24px var(--pulse-shadow);color:var(--pulse-foreground);font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums}.comp-drilldown-popover::backdrop{background:transparent;pointer-events:none}.comp-drilldown-popover[hidden]{display:none}
-      .comp-pop-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-bottom:5px;border-bottom:1px solid var(--pulse-separator);flex:none}.comp-pop-title{display:inline-flex;align-items:center;gap:5px;font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.comp-pop-meta{color:var(--pulse-muted);font-size:10px;white-space:nowrap;flex:none}
-      .comp-pop-list{display:flex;flex-direction:column;gap:3px;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent;padding-right:2px}.comp-pop-list::-webkit-scrollbar{width:5px}.comp-pop-list::-webkit-scrollbar-track{background:transparent}.comp-pop-list::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--pulse-border) 82%,transparent);border-radius:999px}
-      .comp-pop-row{position:relative;flex:0 0 auto;min-height:22px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-control) 48%,transparent);overflow:hidden;min-width:0}.comp-pop-fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);pointer-events:none}
-      .comp-pop-name{position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pulse-foreground)}.comp-pop-val{position:relative;flex:none;white-space:nowrap;color:var(--pulse-label);font-weight:550;font-size:10.5px}
+      .composition-list{display:flex;flex-direction:column;gap:4px;margin-top:8px}.composition-list[hidden]{display:none}.composition-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;line-height:1.35;padding:2px 4px;margin:0 -4px;border-radius:5px;transition:background-color 120ms ease}.composition-row[data-drilldown-id]{cursor:pointer}.composition-row[data-drilldown-id]:hover,.composition-row[aria-expanded=true]{background:var(--pulse-hover)}.composition-row-label{display:inline-flex;align-items:center;gap:7px;color:var(--pulse-label);min-width:0}.composition-row-dot{width:7px;height:7px;border-radius:50%;flex:none}.composition-row-right{display:inline-flex;align-items:center;gap:4px;flex:none}.composition-row-pct{font-variant-numeric:tabular-nums;color:var(--pulse-foreground);font-weight:500;white-space:nowrap}
+      .composition-legend{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 14px;margin-top:9px;font-size:12px;line-height:1.35;color:var(--pulse-label);font-variant-numeric:tabular-nums}.composition-legend[hidden]{display:none}.composition-legend-item{display:flex;align-items:center;justify-content:space-between;gap:6px;min-width:0;padding:2px 4px;margin:-2px -4px;border-radius:5px;transition:background-color 120ms ease,opacity 120ms ease}.composition-legend-item[data-drilldown-id]{cursor:pointer}.composition-legend-item[data-drilldown-id]:hover,.composition-legend-item[aria-expanded=true]{background:var(--pulse-hover)}.composition-legend-left{display:inline-flex;align-items:center;gap:7px;min-width:0;overflow:hidden}.composition-legend-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.has-drilldown{border-bottom:1px dotted color-mix(in srgb,currentColor 55%,transparent);cursor:pointer}.composition-legend-item[data-drilldown-id]:focus-visible,.composition-row[data-drilldown-id]:focus-visible{outline:1.5px solid var(--pulse-accent);outline-offset:1px;border-radius:5px}.composition-legend-right{display:inline-flex;align-items:center;gap:4px;flex:none}.composition-legend-val{font-size:12.5px;color:var(--pulse-foreground);font-weight:600;white-space:nowrap;flex:none}.composition-legend-dot{width:8px;height:8px;border-radius:2.5px;flex:none}
+      .comp-drill-chev{width:11px;height:11px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;color:var(--pulse-muted);transition:transform 140ms ease,color 140ms ease}[aria-expanded=true] .comp-drill-chev{transform:rotate(90deg);color:var(--pulse-foreground)}@media(prefers-reduced-motion:reduce){.comp-drill-chev{transition:none}}
+      .comp-accordion-panel{grid-column:1 / -1;display:flex;flex-direction:column;gap:4px;margin:2px 0 4px 3px;padding:4px 0 4px 9px;border-left:2px solid color-mix(in srgb,var(--pulse-border) 88%,transparent);font-size:11px;line-height:1.35;font-variant-numeric:tabular-nums;min-width:0}.comp-accordion-panel[hidden]{display:none}
+      .comp-accordion-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--pulse-muted);font-size:10px}.comp-accordion-list{display:flex;flex-direction:column;gap:3px;max-height:200px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--pulse-border) transparent;padding-right:2px}.comp-accordion-list::-webkit-scrollbar{width:5px}.comp-accordion-list::-webkit-scrollbar-track{background:transparent}.comp-accordion-list::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--pulse-border) 82%,transparent);border-radius:999px}
+      .comp-accordion-row{position:relative;flex:0 0 auto;min-height:22px;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:5px;background:color-mix(in srgb,var(--pulse-control) 48%,transparent);overflow:hidden;min-width:0}.comp-accordion-fill{position:absolute;left:0;top:0;bottom:0;background:color-mix(in srgb,var(--pulse-accent) 13%,transparent);pointer-events:none}
+      .comp-accordion-name{position:relative;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--pulse-foreground)}.comp-accordion-val{position:relative;flex:none;white-space:nowrap;color:var(--pulse-label);font-weight:550;font-size:10.5px}
       .context-cache-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding-top:8px;border-top:1px solid var(--pulse-separator);font-size:11px;color:var(--pulse-muted)}.context-cache-row[hidden]{display:none}.context-cache-row strong{font-size:11px;font-weight:600;color:var(--pulse-foreground);font-variant-numeric:tabular-nums}
       .context-trend-section{margin-top:8px;padding-top:8px;border-top:1px solid var(--pulse-separator)}.context-trend-section[hidden]{display:none}.context-trend-section .composition-head{margin-top:0}
       #context-trend-svg{display:block;width:100%;height:36px;margin-top:6px}.trend-line{fill:none;stroke:var(--pulse-accent);stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}.trend-marker{stroke:var(--pulse-warning);stroke-width:1;stroke-dasharray:2 2}.trend-marker-hit{stroke:transparent;stroke-width:6}
@@ -2212,7 +2213,7 @@ module.exports = function installAgPulseInlineWidget() {
     </section><section class="card live-card" id="live-card" role="region" data-i18n-aria="liveSessionsTitle" aria-label="Live running sessions" hidden>
       <div class="live-card-head"><span class="live-card-title"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1.5 8.5h3l2-5 3 9 2-4h3"/></svg><span data-i18n="liveSessionsTitle">${t('liveSessionsTitle')}</span><button type="button" class="live-pin-btn" id="live-pin-btn" aria-pressed="false">${t('liveSessionsPin')}</button></span><span class="live-head-right"><button type="button" class="live-settings-btn" id="live-settings-btn" data-i18n="liveSessionsHideBtn" title="${t('liveSessionsHideTip')}">${t('liveSessionsHideBtn')}</button><span class="live-card-count" id="live-card-count"></span></span></div>
       <div class="live-list" id="live-sessions-list"></div>
-    </section><div class="comp-drilldown-popover" id="composition-drilldown-popover" role="tooltip" hidden></div>`);
+    </section>`);
     if(targetPlacement==='topbar'){
       if(targetAnchor)targetParent.insertBefore(node,targetAnchor);
       else targetParent.append(node);
@@ -2312,8 +2313,6 @@ module.exports = function installAgPulseInlineWidget() {
     if(typeof guide.showPopover==='function')guide.setAttribute('popover','manual');
     if(typeof turnPopover.showPopover==='function')turnPopover.setAttribute('popover','manual');
     if(typeof cardGithubPop.showPopover==='function')cardGithubPop.setAttribute('popover','manual');
-    const compDrillPop=$('composition-drilldown-popover');
-    if(typeof compDrillPop?.showPopover==='function')compDrillPop.setAttribute('popover','manual');
     themeController=theme.attach(node,{embedded:true,onChange:()=>{if(!disposed&&!instDisposed){if(settingsOpen)renderSettingsModal();scheduleLayout();}}});
     syncThemes(c=>c.setThemeMode?.(themeModePref.value));
     syncThemes(c=>c.setBarColors?.(barColorsPref.colors));
@@ -2452,6 +2451,7 @@ module.exports = function installAgPulseInlineWidget() {
     settingsLanguagePicker?.close(false);
     settingsOpen=false;
     clearTimeout(settingsHighlightTimer);settingsHighlightTimer=0;
+    expandedCompositionAccordions.clear();
     for(const row of root?.querySelectorAll('.settings-kv.is-highlight')||[]){row.classList.remove('is-highlight');row.removeAttribute('data-highlighted');}
     const opener=settingsTrigger;settingsTrigger=null;
     if(settingsDialog){
@@ -2476,6 +2476,7 @@ module.exports = function installAgPulseInlineWidget() {
     localize();
     positionSettings();
     clearTimeout(settingsHighlightTimer);settingsHighlightTimer=0;
+    expandedCompositionAccordions.clear();
     for(const row of root?.querySelectorAll('.settings-kv.is-highlight')||[]){row.classList.remove('is-highlight');row.removeAttribute('data-highlighted');}
     if(options?.focusSetting){
       const focusKeys=Array.isArray(options.focusSetting)?options.focusSetting:[options.focusSetting];
@@ -3961,16 +3962,6 @@ module.exports = function installAgPulseInlineWidget() {
   const COMPOSITION_GROUPS={Rules:['compositionGroupRules','group-rules'],Skills:['compositionGroupSkills','group-skills'],Subagents:['compositionGroupSubagents','group-subagents'],'Mcp Tools':['compositionGroupMcpTools','group-mcp']};
   const HOST_SEGMENTS=new Set(['systemPrompt','mcpTools','subagents','subagentNotifications','skills','plugins','rules','systemTools','tools','chatMessages','compactionSummary']);
   const INLINE_DRILLDOWN_ALIAS={'group-rules':'rules','group-skills':'skills','group-subagents':'subagents','group-mcp':'mcpTools'};
-  let compDrilldownHideTimer=null,compDrilldownBound=false;
-  function hideCompDrilldownPopover(){
-    clearTimeout(compDrilldownHideTimer);compDrilldownHideTimer=null;
-    const pop=$('composition-drilldown-popover');
-    if(pop){cardVisibility(pop,false);delete pop.dataset.activeId;}
-  }
-  function scheduleHideCompDrilldownPopover(){
-    clearTimeout(compDrilldownHideTimer);
-    compDrilldownHideTimer=setTimeout(hideCompDrilldownPopover,140);
-  }
   function resolveInlineDrilldown(composition,categoryId){
     if(!composition||!categoryId)return null;
     const canonical=INLINE_DRILLDOWN_ALIAS[categoryId]||categoryId;
@@ -3997,53 +3988,48 @@ module.exports = function installAgPulseInlineWidget() {
     }
     return null;
   }
-  function showCompDrilldownPopover(anchorEl,composition,item){
-    const pop=$('composition-drilldown-popover');
-    if(!pop||!anchorEl)return;
-    const data=resolveInlineDrilldown(composition,item.cls);
-    if(!data||!data.items.length){hideCompDrilldownPopover();return;}
-    if(!compDrilldownBound){
-      compDrilldownBound=true;
-      pop.addEventListener('pointerenter',()=>{clearTimeout(compDrilldownHideTimer);clearTimeout(hoverTimer);});
-      pop.addEventListener('pointerleave',()=>{scheduleHideCompDrilldownPopover();scheduleHide();});
-    }
-    clearTimeout(compDrilldownHideTimer);
-    const head=document.createElement('div');head.className='comp-pop-head';
-    const titleWrap=document.createElement('span');titleWrap.className='comp-pop-title';
-    const dot=document.createElement('i');dot.className=`composition-legend-dot composition-seg-${item.cls}`;dot.setAttribute('aria-hidden','true');
-    const titleSpan=document.createElement('span');titleSpan.textContent=item.label;
-    titleWrap.append(dot,titleSpan);
-    const meta=document.createElement('span');meta.className='comp-pop-meta';
-    meta.textContent=`${t('compositionDrilldownCount',{n:smallCount(data.items.length)})} · ${compact(data.totalTokens)}`;
-    head.append(titleWrap,meta);
-    const list=document.createElement('div');list.className='comp-pop-list';
-    for(const entry of data.items){
-      const row=document.createElement('div');row.className='comp-pop-row';
-      const fill=document.createElement('i');fill.className='comp-pop-fill';
+  const makeInlineDrillChevron=()=>svgEl('svg',{class:'comp-drill-chev',viewBox:'0 0 12 12','aria-hidden':'true'},[svgEl('path',{d:'M4.5 2.5 8 6l-3.5 3.5'})]);
+  function buildInlineAccordionPanel(drilldownData,panelId,expanded){
+    const panel=document.createElement('div');
+    panel.className='comp-accordion-panel';
+    panel.id=panelId;
+    panel.setAttribute('role','region');
+    panel.dataset.drilldownPanel=drilldownData.id;
+    panel.hidden=!expanded;
+    const head=document.createElement('div');head.className='comp-accordion-head';
+    const meta=document.createElement('span');
+    meta.textContent=`${t('compositionDrilldownCount',{n:smallCount(drilldownData.items.length)})} · ${compact(drilldownData.totalTokens)}`;
+    head.append(meta);
+    const list=document.createElement('div');list.className='comp-accordion-list';
+    for(const entry of drilldownData.items){
+      const row=document.createElement('div');row.className='comp-accordion-row';
+      const fill=document.createElement('i');fill.className='comp-accordion-fill';
       fill.style.width=`${Math.min(100,Math.max(0,Math.round((entry.share||0)*100)))}%`;
-      const labelText=data.kind==='breakdown'
+      const labelText=drilldownData.kind==='breakdown'
         ?t(COMPOSITION_LABELS[entry.id]||'compositionTitle')
         :(entry.childCount?`${entry.displayName} (${smallCount(entry.childCount)})`:entry.displayName);
-      const nameEl=document.createElement('span');nameEl.className='comp-pop-name';nameEl.textContent=labelText;
+      const nameEl=document.createElement('span');nameEl.className='comp-accordion-name';nameEl.textContent=labelText;
       if(entry.name)attribute(row,'title',`${entry.name}: ${count(entry.tokens)} ${tokUnit(entry.tokens)}`);
       const pctVal=Math.round((entry.share||0)*100);
-      const valEl=document.createElement('span');valEl.className='comp-pop-val';
+      const valEl=document.createElement('span');valEl.className='comp-accordion-val';
       valEl.textContent=`${compact(entry.tokens)} · ${pctVal===0?'<1':pctVal}%`;
       row.append(fill,nameEl,valEl);
       list.append(row);
     }
-    pop.replaceChildren(head,list);
-    pop.dataset.activeId=data.id;
-    if(pop.hasAttribute('popover')&&pop.matches(':popover-open'))pop.hidePopover();
-    cardVisibility(pop,true);
-    const rect=anchorEl.getBoundingClientRect();
-    const popRect=pop.getBoundingClientRect();
-    const vw=window.innerWidth||400,vh=window.innerHeight||600;
-    const left=Math.max(8,Math.min(rect.left,vw-popRect.width-8));
-    const preferBelow=rect.bottom+6+popRect.height<=vh-8||rect.top<popRect.height+14;
-    const top=preferBelow?Math.min(vh-popRect.height-8,rect.bottom+6):Math.max(8,rect.top-popRect.height-6);
-    pop.style.left=`${Math.round(left)}px`;
-    pop.style.top=`${Math.round(top)}px`;
+    panel.append(head,list);
+    return panel;
+  }
+  function toggleInlineCompositionAccordion(id){
+    if(!id)return;
+    const nextOpen=!expandedCompositionAccordions.has(id);
+    if(nextOpen)expandedCompositionAccordions.add(id);
+    else expandedCompositionAccordions.delete(id);
+    const section=$('context-composition');
+    if(section){
+      for(const trigger of section.querySelectorAll(`[data-drilldown-id="${id}"]`))attribute(trigger,'aria-expanded',String(nextOpen));
+      for(const panel of section.querySelectorAll(`[data-drilldown-panel="${id}"]`))hidden(panel,!nextOpen);
+    }
+    position();
   }
   let inlinePieReadoutState={summary:null,byId:new Map(),memberToBucket:new Map(),bucketMembers:new Map()};
   function renderInlinePieReadout(segId=null){
@@ -4116,7 +4102,6 @@ module.exports = function installAgPulseInlineWidget() {
       if(meter&&meter.dataset.signature!==sig){
         meter.dataset.signature=sig;
         setInlineCompositionHover(null);
-        hideCompDrilldownPopover();
         const visible=composition.segments.filter(segment=>segment.fraction>0&&segment.tokens>0);
         const groups=Array.isArray(composition.customization?.groups)?composition.customization.groups:[];
         const groupSum=groups.reduce((n,g)=>n+(g.tokens>0?g.tokens:0),0);
@@ -4212,7 +4197,8 @@ module.exports = function installAgPulseInlineWidget() {
           }
         }
         if(listEl){
-          listEl.replaceChildren(...sorted.map(item=>{
+          const listNodes=[];
+          for(const item of sorted){
             const row=document.createElement('div');row.className='composition-row';
             const drilldownData=resolveInlineDrilldown(composition,item.cls);
             const left=document.createElement('span');left.className='composition-row-label';
@@ -4221,22 +4207,31 @@ module.exports = function installAgPulseInlineWidget() {
             left.append(dot,name);
             const sharePct=totalFilled>0?(item.fraction/totalFilled)*100:0;
             const pctText=sharePct<0.1?'<0.1%':`${Number(sharePct.toFixed(1))}%`;
+            const right=document.createElement('span');right.className='composition-row-right';
             const val=document.createElement('span');val.className='composition-row-pct';val.textContent=compositionValueText(compact(item.tokens),pctText);
+            right.append(val);
             attribute(row,'title',tipFor(item));
-            row.append(left,val);
+            row.append(left,right);
+            listNodes.push(row);
             if(drilldownData){
+              const panelId=`comp-list-acc-${drilldownData.id}`;
+              const isOpen=expandedCompositionAccordions.has(drilldownData.id);
+              right.append(makeInlineDrillChevron());
               row.dataset.drilldownId=drilldownData.id;
+              row.setAttribute('role','button');
               row.tabIndex=0;
-              row.addEventListener('pointerenter',()=>showCompDrilldownPopover(row,composition,item));
-              row.addEventListener('pointerleave',()=>scheduleHideCompDrilldownPopover());
-              row.addEventListener('focusin',()=>showCompDrilldownPopover(row,composition,item));
-              row.addEventListener('focusout',()=>scheduleHideCompDrilldownPopover());
+              row.setAttribute('aria-expanded',String(isOpen));
+              row.setAttribute('aria-controls',panelId);
+              row.addEventListener('click',e=>{e.stopPropagation();toggleInlineCompositionAccordion(drilldownData.id);});
+              row.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();toggleInlineCompositionAccordion(drilldownData.id);}});
+              listNodes.push(buildInlineAccordionPanel(drilldownData,panelId,isOpen));
             }
-            return row;
-          }));
+          }
+          listEl.replaceChildren(...listNodes);
         }
         if(legend){
-          legend.replaceChildren(...sorted.map(item=>{
+          const legendNodes=[];
+          for(const item of sorted){
             const chip=document.createElement('span');chip.className='composition-legend-item';
             const drilldownData=resolveInlineDrilldown(composition,item.cls);
             const left=document.createElement('span');left.className='composition-legend-left';
@@ -4244,20 +4239,28 @@ module.exports = function installAgPulseInlineWidget() {
             const name=document.createElement('span');name.className=drilldownData?'composition-legend-name has-drilldown':'composition-legend-name';name.textContent=item.label;
             left.append(dot,name);
             const pctVal=Math.round(item.fraction*100),pctText=pctVal===0?'<1%':`${pctVal}%`;
+            const right=document.createElement('span');right.className='composition-legend-right';
             const val=document.createElement('span');val.className='composition-legend-val';val.textContent=compositionValueText(compact(item.tokens),pctText);
+            right.append(val);
             attribute(chip,'title',tipFor(item));
             bindInlineHover(chip,item.cls);
-            chip.append(left,' ',val);
+            chip.append(left,' ',right);
+            legendNodes.push(chip);
             if(drilldownData){
+              const panelId=`comp-legend-acc-${drilldownData.id}`;
+              const isOpen=expandedCompositionAccordions.has(drilldownData.id);
+              right.append(makeInlineDrillChevron());
               chip.dataset.drilldownId=drilldownData.id;
+              chip.setAttribute('role','button');
               chip.tabIndex=0;
-              chip.addEventListener('pointerenter',()=>showCompDrilldownPopover(chip,composition,item));
-              chip.addEventListener('pointerleave',()=>scheduleHideCompDrilldownPopover());
-              chip.addEventListener('focusin',()=>showCompDrilldownPopover(chip,composition,item));
-              chip.addEventListener('focusout',()=>scheduleHideCompDrilldownPopover());
+              chip.setAttribute('aria-expanded',String(isOpen));
+              chip.setAttribute('aria-controls',panelId);
+              chip.addEventListener('click',e=>{e.stopPropagation();toggleInlineCompositionAccordion(drilldownData.id);});
+              chip.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();toggleInlineCompositionAccordion(drilldownData.id);}});
+              legendNodes.push(buildInlineAccordionPanel(drilldownData,panelId,isOpen));
             }
-            return chip;
-          }));
+          }
+          legend.replaceChildren(...legendNodes);
         }
       }
     }

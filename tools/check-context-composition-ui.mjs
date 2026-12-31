@@ -412,62 +412,89 @@ try {
   assert.equal(zhCompaction.text, '压缩 1 次');
   assert.equal(zhCompaction.hasSvg, false);
 
-  // 7b. Hovering a drilldown-capable category shows the scrollable item popover (#204)
+  // 7b. Clicking (or pressing Enter/Space on) a drilldown-capable category expands an inline accordion (#259)
   await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
   await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
+  assert.equal(await page.locator('#ag-pulse-status-bar').locator('#composition-drilldown-popover').count(), 0, 'legacy floating drilldown popover must be removed');
   const inlineDrillTarget = page.locator('#ag-pulse-status-bar').locator('#composition-legend [data-drilldown-id="rules"]');
-  assert.equal(await inlineDrillTarget.count(), 1, 'Rules legend item exposes hover drilldown');
+  const inlineRulesPanel = page.locator('#ag-pulse-status-bar').locator('#composition-legend [data-drilldown-panel="rules"]');
+  assert.equal(await inlineDrillTarget.count(), 1, 'Rules legend item exposes inline drilldown');
   assert.equal(await inlineDrillTarget.locator('.has-drilldown').count(), 1);
+  assert.equal(await inlineDrillTarget.locator('.comp-drill-chev').count(), 1, 'expandable row renders chevron indicator');
+  assert.equal(await inlineDrillTarget.getAttribute('aria-expanded'), 'false');
+
+  // Hovering triggers highlight only — never opens the accordion or a floating overlay
   await inlineDrillTarget.hover();
-  const inlinePopover = page.locator('#ag-pulse-status-bar').locator('#composition-drilldown-popover');
-  await inlinePopover.waitFor({ state: 'visible' });
-  const inlinePopText = await inlinePopover.textContent();
-  assert.match(inlinePopText, /global\.md/);
-  assert.match(inlinePopText, /style\.md/);
-  // Verify drilldown popover renders above Top-Layer #context-card (never occluded even over left/right columns)
-  const popTopLayer = await page.evaluate(() => {
+  assert.equal(await page.locator('#ag-pulse-status-bar').locator('#context-composition').evaluate(el => el.classList.contains('has-hover')), true);
+  assert.equal(await inlineRulesPanel.isVisible(), false, 'hovering alone must not expand inline accordion');
+
+  // Click expands rules inline directly beneath its parent without obscuring cache row or trend section
+  await inlineDrillTarget.click();
+  await inlineRulesPanel.waitFor({ state: 'visible' });
+  assert.equal(await inlineDrillTarget.getAttribute('aria-expanded'), 'true');
+  const inlinePanelText = await inlineRulesPanel.textContent();
+  assert.match(inlinePanelText, /global\.md/);
+  assert.match(inlinePanelText, /style\.md/);
+  const noOverlapCheck = await page.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    const pop = sr.getElementById('composition-drilldown-popover');
-    const r = pop.getBoundingClientRect();
-    const hitLeft = sr.elementFromPoint(r.left + 12, r.top + 12);
-    const hitCenter = sr.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+    const trigger = sr.querySelector('#composition-legend [data-drilldown-id="rules"]');
+    const panel = sr.querySelector('#composition-legend [data-drilldown-panel="rules"]');
+    const cacheRow = sr.getElementById('context-cache-row');
+    const trendSec = sr.getElementById('context-trend-section');
+    const tr = trigger.getBoundingClientRect();
+    const pr = panel.getBoundingClientRect();
+    const cr = cacheRow.getBoundingClientRect();
+    const trendR = trendSec.getBoundingClientRect();
     return {
-      popoverAttr: pop.getAttribute('popover'),
-      popoverOpen: pop.matches(':popover-open'),
-      leftCoveredByPop: Boolean(hitLeft && (hitLeft === pop || pop.contains(hitLeft))),
-      centerCoveredByPop: Boolean(hitCenter && (hitCenter === pop || pop.contains(hitCenter))),
+      isNextSibling: trigger.nextElementSibling === panel,
+      panelBelowTrigger: pr.top >= tr.bottom - 1,
+      aboveCacheRow: pr.bottom <= cr.top + 1,
+      aboveTrendSec: pr.bottom <= trendR.top + 1,
     };
   });
-  assert.deepEqual(popTopLayer, { popoverAttr: 'manual', popoverOpen: true, leftCoveredByPop: true, centerCoveredByPop: true }, 'drilldown popover must stack above Top-Layer context card');
-  // Verify Skills item also reveals unoccluded above #context-card
-  const skillsDrillTarget = page.locator('#ag-pulse-status-bar').locator('#composition-legend [data-drilldown-id="skills"]');
-  await page.mouse.move(4, 4);
-  await inlinePopover.waitFor({ state: 'hidden' });
-  await page.locator('#ag-pulse-status-bar').locator('[data-card="context"]').click();
-  await skillsDrillTarget.hover();
-  await page.waitForFunction(() => document.getElementById('ag-pulse-status-bar').shadowRoot.getElementById('composition-drilldown-popover')?.dataset.activeId === 'skills');
-  const skillsHitOk = await page.evaluate(() => {
+  assert.deepEqual(noOverlapCheck, { isNextSibling: true, panelBelowTrigger: true, aboveCacheRow: true, aboveTrendSec: true }, 'inline accordion must render beneath trigger without overlapping lower sections');
+
+  // Keyboard toggle (Enter / Space) collapses and re-expands cleanly
+  await inlineDrillTarget.focus();
+  await page.keyboard.press('Enter');
+  await inlineRulesPanel.waitFor({ state: 'hidden' });
+  assert.equal(await inlineDrillTarget.getAttribute('aria-expanded'), 'false');
+  await page.keyboard.press(' ');
+  await inlineRulesPanel.waitFor({ state: 'visible' });
+  assert.equal(await inlineDrillTarget.getAttribute('aria-expanded'), 'true');
+
+  // Switching to list view preserves expanded state and supports bounded scrolling for 35+ skills
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="list"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('#composition-list [data-drilldown-panel="rules"]').waitFor({ state: 'visible' });
+  const skillsListTarget = page.locator('#ag-pulse-status-bar').locator('#composition-list [data-drilldown-id="skills"]');
+  const skillsListPanel = page.locator('#ag-pulse-status-bar').locator('#composition-list [data-drilldown-panel="skills"]');
+  await skillsListTarget.click();
+  await skillsListPanel.waitFor({ state: 'visible' });
+  const skillsAccCheck = await page.evaluate(() => {
     const sr = document.getElementById('ag-pulse-status-bar').shadowRoot;
-    const pop = sr.getElementById('composition-drilldown-popover');
-    const r = pop.getBoundingClientRect();
-    const hit = sr.elementFromPoint(r.left + 12, r.top + 12);
-    const list = pop.querySelector('.comp-pop-list');
-    const rowHeights = [...pop.querySelectorAll('.comp-pop-row')].map(el => Math.round(el.getBoundingClientRect().height));
+    const panel = sr.querySelector('#composition-list [data-drilldown-panel="skills"]');
+    const list = panel.querySelector('.comp-accordion-list');
+    const rowHeights = [...panel.querySelectorAll('.comp-accordion-row')].map(el => Math.round(el.getBoundingClientRect().height));
     return {
-      hitOk: Boolean(hit && (hit === pop || pop.contains(hit))),
       listDisplay: list ? getComputedStyle(list).display : '',
       rowCount: rowHeights.length,
       minRowHeight: rowHeights.length ? Math.min(...rowHeights) : 0,
       scrollable: Boolean(list && list.scrollHeight > list.clientHeight + 100),
+      boundedHeight: Boolean(list && list.clientHeight <= 205),
     };
   });
-  assert.equal(skillsHitOk.hitOk, true, 'skills drilldown popover must stay unoccluded above context card');
-  assert.equal(skillsHitOk.listDisplay, 'flex', 'drilldown list must use flex column so long lists scroll without squashing rows');
-  assert.ok(skillsHitOk.rowCount >= 35, `expected >=35 skill drilldown rows, got ${skillsHitOk.rowCount}`);
-  assert.equal(skillsHitOk.scrollable, true, 'long skill drilldown list must scroll inside popover');
-  assert.ok(skillsHitOk.minRowHeight >= 22, `drilldown rows must keep >=22px height without vertical clipping, got ${skillsHitOk.minRowHeight}px`);
+  assert.equal(skillsAccCheck.listDisplay, 'flex', 'accordion list must use flex column so long lists scroll without squashing rows');
+  assert.ok(skillsAccCheck.rowCount >= 35, `expected >=35 skill accordion rows, got ${skillsAccCheck.rowCount}`);
+  assert.equal(skillsAccCheck.scrollable, true, 'long skill accordion list must scroll inside bounded container');
+  assert.equal(skillsAccCheck.boundedHeight, true, 'expanded accordion list must respect max-height bound');
+  assert.ok(skillsAccCheck.minRowHeight >= 22, `accordion rows must keep >=22px height without vertical clipping, got ${skillsAccCheck.minRowHeight}px`);
+
+  // Collapse both and close context card
+  await skillsListTarget.click();
+  await skillsListPanel.waitFor({ state: 'hidden' });
+  await page.locator('#ag-pulse-status-bar').locator('#composition-list [data-drilldown-id="rules"]').click();
+  await page.locator('#ag-pulse-status-bar').locator('[data-composition-view="bar"]').click();
   await page.keyboard.press('Escape');
-  await inlinePopover.waitFor({ state: 'hidden' });
 
   // 7c. Issue #275: experimental handoff/waterline UI is absent outside beta.
   assert.equal(await page.locator('#ag-pulse-status-bar').locator('#context-handoff-btn').count(), 0);
