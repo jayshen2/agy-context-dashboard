@@ -79,6 +79,28 @@ export function validateBarHidden(value) {
 function storedBarHidden(value) {
   try{return validateBarHidden(value);}catch{return undefined;}
 }
+// Older releases reject a five-item barOrder and drop the user's layout, so disk
+// keeps the four-chip shape and stores the compaction chip in its own field.
+function barToDisk(order,hidden) {
+  if(!order&&!hidden)return {};
+  const without=list=>list.filter(k=>k!=='compaction');
+  return {
+    ...(order?{barOrder:without(order)}:{}),
+    ...(hidden?{barHidden:without(hidden)}:{}),
+    barCompaction:{at:order?order.indexOf('compaction'):LEGACY_BAR_CARDS.length,shown:Boolean(hidden&&!hidden.includes('compaction'))},
+  };
+}
+function barFromDisk(value) {
+  const chip=value.barCompaction;
+  if(typeof chip?.shown!=='boolean')return value;
+  const out={...value};
+  if(isLegacyBarOrder(value.barOrder)){
+    out.barOrder=[...value.barOrder];
+    out.barOrder.splice(Number.isSafeInteger(chip.at)&&chip.at>=0?chip.at:LEGACY_BAR_CARDS.length,0,'compaction');
+  }
+  if(Array.isArray(value.barHidden))out.barHidden=[...value.barHidden.filter(k=>k!=='compaction'),...(chip.shown?[]:['compaction'])];
+  return out;
+}
 export function validateContextChipMode(value) {
   if(!CONTEXT_CHIP_MODES.includes(value))throw new Error('Invalid context chip mode preference');
   return value;
@@ -366,9 +388,10 @@ export class PreferencesStore {
       const panelWallpaper=storedPanelWallpaper(value.panelWallpaper);
       const cacheHitTone=storedCacheHitTone(value.cacheHitTone);
       const cacheHitTiers=storedCacheHitTiers(value.cacheHitTiers);
-      const legacyBarOrder=isLegacyBarOrder(value.barOrder);
-      const barOrder=storedBarOrder(value.barOrder);
-      let barHidden=storedBarHidden(value.barHidden);
+      const bar=barFromDisk(value);
+      const legacyBarOrder=isLegacyBarOrder(bar.barOrder);
+      const barOrder=storedBarOrder(bar.barOrder);
+      let barHidden=storedBarHidden(bar.barHidden);
       if(legacyBarOrder&&barHidden&&!barHidden.includes('compaction')&&barHidden.length<BAR_CARDS.length-1)barHidden=[...barHidden,'compaction'];
       const contextChipMode=storedContextChipMode(value.contextChipMode);
       const cacheChipMode=storedCacheChipMode(value.cacheChipMode);
@@ -434,7 +457,7 @@ export class PreferencesStore {
     const operation=this.queue.then(async()=>{
       await mkdir(dirname(this.file),{recursive:true});
       let prior=0,previous={language:null,languageGuideDismissed:false,usageGuideDismissed:false,speedStyle:null,quotaDisplay:null,usageScope:undefined,autoRelaunchDebug:undefined,hostUiLocalization:undefined,hostSwarmLocalization:undefined,hostNativeChinese:undefined,autoExpandBlocks:undefined,autoExpandKinds:undefined,inlineCacheHit:undefined,cacheChipMode:undefined,barColors:undefined,themeMode:undefined,panelTheme:undefined,panelWallpaper:undefined,cacheHitTone:undefined,cacheHitTiers:undefined,barOrder:undefined,barHidden:undefined,contextChipMode:undefined,stripMode:undefined,barPlacement:undefined,quotaMount:undefined,barVisualStyle:undefined,barGithub:undefined,estimatedCost:undefined,turnFooter:undefined,sidebarDashboard:undefined,quotaFetch:undefined,liveSessions:undefined,quotaForecast:undefined,accountSwitcher:undefined};
-      try {const value=JSON.parse((await readFile(this.file,'utf8')).replace(/^\uFEFF/,''));if(Number.isSafeInteger(value.revision))prior=value.revision;const prevLegacyOrder=isLegacyBarOrder(value.barOrder);let prevBarHidden=storedBarHidden(value.barHidden);if(prevLegacyOrder&&prevBarHidden&&!prevBarHidden.includes('compaction')&&prevBarHidden.length<BAR_CARDS.length-1)prevBarHidden=[...prevBarHidden,'compaction'];previous={language:isLanguage(value.language)?value.language:null,languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),usageScope:storedUsageScope(value.usageScope),autoRelaunchDebug:storedAutoRelaunchDebug(value.autoRelaunchDebug),hostUiLocalization:storedHostUiLocalization(value.hostUiLocalization),hostSwarmLocalization:storedHostSwarmLocalization(value.hostSwarmLocalization),hostNativeChinese:storedHostNativeChinese(value.hostNativeChinese),hostMenuPatchDesired:storedHostMenuPatchDesired(value.hostMenuPatchDesired),autoExpandBlocks:storedAutoExpandBlocks(value.autoExpandBlocks),autoExpandKinds:storedAutoExpandKinds(value.autoExpandKinds),inlineCacheHit:storedInlineCacheHit(value.inlineCacheHit),cacheChipMode:storedCacheChipMode(value.cacheChipMode),barColors:storedBarColors(value.barColors),themeMode:storedThemeMode(value.themeMode),panelTheme:storedPanelTheme(value.panelTheme),panelWallpaper:storedPanelWallpaper(value.panelWallpaper),cacheHitTone:storedCacheHitTone(value.cacheHitTone),cacheHitTiers:storedCacheHitTiers(value.cacheHitTiers),barOrder:storedBarOrder(value.barOrder),barHidden:prevBarHidden,contextChipMode:storedContextChipMode(value.contextChipMode),stripMode:storedStripMode(value.stripMode),barPlacement:storedBarPlacement(value.barPlacement),quotaMount:storedQuotaMount(value.quotaMount),barVisualStyle:storedBarVisualStyle(value.barVisualStyle),barGithub:storedBarGithub(value.barGithub),estimatedCost:storedEstimatedCost(value.estimatedCost),turnFooter:storedTurnFooter(value.turnFooter),sidebarDashboard:storedSidebarDashboard(value.sidebarDashboard),quotaFetch:storedQuotaFetch(value.quotaFetch),liveSessions:storedLiveSessions(value.liveSessions),quotaForecast:storedQuotaForecast(value.quotaForecast),accountSwitcher:storedAccountSwitcher(value.accountSwitcher)};}catch{}
+      try {const value=barFromDisk(JSON.parse((await readFile(this.file,'utf8')).replace(/^\uFEFF/,'')));if(Number.isSafeInteger(value.revision))prior=value.revision;const prevLegacyOrder=isLegacyBarOrder(value.barOrder);let prevBarHidden=storedBarHidden(value.barHidden);if(prevLegacyOrder&&prevBarHidden&&!prevBarHidden.includes('compaction')&&prevBarHidden.length<BAR_CARDS.length-1)prevBarHidden=[...prevBarHidden,'compaction'];previous={language:isLanguage(value.language)?value.language:null,languageGuideDismissed:value.languageGuideDismissed===true,usageGuideDismissed:value.usageGuideDismissed===true,speedStyle:storedSpeedStyle(value.speedStyle),quotaDisplay:storedQuotaDisplay(value.quotaDisplay),usageScope:storedUsageScope(value.usageScope),autoRelaunchDebug:storedAutoRelaunchDebug(value.autoRelaunchDebug),hostUiLocalization:storedHostUiLocalization(value.hostUiLocalization),hostSwarmLocalization:storedHostSwarmLocalization(value.hostSwarmLocalization),hostNativeChinese:storedHostNativeChinese(value.hostNativeChinese),hostMenuPatchDesired:storedHostMenuPatchDesired(value.hostMenuPatchDesired),autoExpandBlocks:storedAutoExpandBlocks(value.autoExpandBlocks),autoExpandKinds:storedAutoExpandKinds(value.autoExpandKinds),inlineCacheHit:storedInlineCacheHit(value.inlineCacheHit),cacheChipMode:storedCacheChipMode(value.cacheChipMode),barColors:storedBarColors(value.barColors),themeMode:storedThemeMode(value.themeMode),panelTheme:storedPanelTheme(value.panelTheme),panelWallpaper:storedPanelWallpaper(value.panelWallpaper),cacheHitTone:storedCacheHitTone(value.cacheHitTone),cacheHitTiers:storedCacheHitTiers(value.cacheHitTiers),barOrder:storedBarOrder(value.barOrder),barHidden:prevBarHidden,contextChipMode:storedContextChipMode(value.contextChipMode),stripMode:storedStripMode(value.stripMode),barPlacement:storedBarPlacement(value.barPlacement),quotaMount:storedQuotaMount(value.quotaMount),barVisualStyle:storedBarVisualStyle(value.barVisualStyle),barGithub:storedBarGithub(value.barGithub),estimatedCost:storedEstimatedCost(value.estimatedCost),turnFooter:storedTurnFooter(value.turnFooter),sidebarDashboard:storedSidebarDashboard(value.sidebarDashboard),quotaFetch:storedQuotaFetch(value.quotaFetch),liveSessions:storedLiveSessions(value.liveSessions),quotaForecast:storedQuotaForecast(value.quotaForecast),accountSwitcher:storedAccountSwitcher(value.accountSwitcher)};}catch{}
       const language=Object.hasOwn(input,'language')?input.language:previous.language;
       const languageGuideDismissed=previous.languageGuideDismissed||Object.hasOwn(input,'language')||input.languageGuideDismissed===true;
       const usageGuideDismissed=previous.usageGuideDismissed||input.usageGuideDismissed===true;
@@ -476,7 +499,7 @@ export class PreferencesStore {
       const temporary=this.file+'.'+process.pid+'.'+randomUUID()+'.tmp';
       try {
         const handle=await open(temporary,'wx',0o600);
-        try {await handle.writeFile(JSON.stringify({schema:1,language,languageGuideDismissed,usageGuideDismissed,speedStyle,quotaDisplay,...extra,revision})+'\n','utf8');await handle.sync();}
+        try {await handle.writeFile(JSON.stringify({schema:1,language,languageGuideDismissed,usageGuideDismissed,speedStyle,quotaDisplay,...extra,...barToDisk(extra.barOrder,extra.barHidden),revision})+'\n','utf8');await handle.sync();}
         finally {await handle.close();}
         await rename(temporary,this.file);
         this._cache=null;

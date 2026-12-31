@@ -2992,9 +2992,10 @@ module.exports = function installAgPulseInlineWidget() {
       }
     }
     const compactions=compactionsForState;
+    // The context card keeps its transcript-only count; the step fallback is for the opt-in chip.
     const compactionPill=$('context-compaction-pill');
     if(compactionPill){
-      if(compactions!==null&&compactions>0){
+      if(txCompactionsForState!==null&&txCompactionsForState>0){
         hidden(compactionPill,false);
         text('context-compaction-pill',t('contextCompactionCount',{n:compactions}));
         attribute(compactionPill,'title',`${t('contextCompactionsTitle',{n:compactions})}\n${t('compactionMetricsBasis')}`);
@@ -3053,7 +3054,7 @@ module.exports = function installAgPulseInlineWidget() {
     const openContextBtn=$('compaction-open-context-btn');
     if(openContextBtn)hidden(openContextBtn,hiddenSet.has('context'));
     hidden($('compaction-actions-row'),!canCompact&&hiddenSet.has('context'));
-    hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!(compactions!==null&&compactions>0)&&!hasBloat);
+    hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!(txCompactionsForState!==null&&txCompactionsForState>0)&&!hasBloat);
     if(stepsDrawer){
       const showDrawer=canExpandSteps&&stepsDrawerOpen;
       hidden(stepsDrawer,!showDrawer);

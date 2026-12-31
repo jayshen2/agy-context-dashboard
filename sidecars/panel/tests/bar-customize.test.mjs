@@ -49,6 +49,16 @@ test('PreferencesStore omits bar preferences by default and persists valid barOr
   assert.deepEqual(afterLang.barHidden, ['cache']);
   assert.equal(afterLang.contextChipMode, 'label');
 
+  // Disk stays readable by releases that only know the four original chips
+  await store.set({ barOrder: ['context', 'compaction', 'quota', 'speed', 'cache'], barHidden: ['cache'] });
+  const disk = JSON.parse(await readFile(file, 'utf8'));
+  assert.deepEqual(disk.barOrder, ['context', 'quota', 'speed', 'cache']);
+  assert.deepEqual(disk.barHidden, ['cache']);
+  assert.deepEqual(disk.barCompaction, { at: 1, shown: true });
+  const roundTrip = await new PreferencesStore({ file }).get();
+  assert.deepEqual(roundTrip.barOrder, ['context', 'compaction', 'quota', 'speed', 'cache']);
+  assert.deepEqual(roundTrip.barHidden, ['cache']);
+
   // Legacy 4-chip barOrder migrates cleanly on read while keeping compaction opt-in hidden
   await writeFile(file, JSON.stringify({
     schema: 1,
