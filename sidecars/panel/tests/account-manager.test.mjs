@@ -836,6 +836,10 @@ test('host-settings Accounts UI renders collect/switch/remove/login flows cleanl
   await new Promise(r => setImmediate(r));
   assert.equal(calls.length, countBeforeReset, 'resetAll must not touch accounts');
   assert.equal(accountSwitcher.enabled, false, 'resetAll returns experimental account switcher to Off');
+  const accountsTabBtn = pane.querySelector('[data-workspace-tab="accounts"]');
+  assert.ok(accountsTabBtn, 'resetAll restores dedicated Accounts workspace tab');
+  accountsTabBtn.click();
+  await new Promise(r => setImmediate(r));
   assert.ok(pane.querySelector('[data-accounts-disabled-note="true"]'));
 
   // Re-enable to verify manual-only import & active-only refresh guards
