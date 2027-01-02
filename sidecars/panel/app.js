@@ -3279,7 +3279,9 @@ function render() {
   const roundCount=Number.isSafeInteger(speed?.rounds)&&speed.rounds>0?speed.rounds:null;
   const stepCount=Number.isSafeInteger(speed?.steps)&&speed.steps>=0?speed.steps:null;
   const roundSuffix=roundCount!==null?` · ${t('contextTurnsCount',{n:smallCount(roundCount)})}`:'';
-  const compactions=transcript&&['ready','partial'].includes(transcript.status)&&typeof transcript.compactionMarkers==='number'?transcript.compactionMarkers:null;
+  const rpcCompactions=Number.isSafeInteger(speed?.compactionCount)&&speed.compactionCount>=0?speed.compactionCount:null;
+  const txCompactions=transcript&&['ready','partial'].includes(transcript.status)&&typeof transcript.compactionMarkers==='number'?transcript.compactionMarkers:null;
+  const compactions=rpcCompactions!==null&&txCompactions!==null?Math.max(rpcCompactions,txCompactions):(rpcCompactions??txCompactions);
   const compSuffix=compactions!==null&&compactions>0?` · ${t('contextCompactionSummary',{n:compactions})}`:'';
   const hasUsedTokens=!hasCapacity&&Number.isSafeInteger(context?.usedTokens)&&context.usedTokens>0;
   $('strip-context').textContent=hasCapacity?`${contextPct}%`:hasUsedTokens?compact(context.usedTokens):'—';

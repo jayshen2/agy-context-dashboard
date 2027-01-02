@@ -406,3 +406,83 @@ export function attachHostContextUsage(composition, hostUsage, creditUsage = nul
     ...(creditUsage ? { creditUsage } : {}),
   };
 }
+
+/**
+ * Rebuild post-compaction composition when the host has not yet emitted a
+ * post-compaction request: retain authoritative static host groups (or
+ * GetTokenBase customization) and replace stale pre-compaction chat usage with
+ * the estimated compaction summary so the breakdown matches the estimated context.
+ */
+export function buildPostCompactionComposition(composition, { context = null, hostUsage = null, creditUsage = null, tokenBase = null, summaryTokens = 0 } = {}) {
+  if (!context || typeof context !== 'object') return composition || null;
+  const usedTokens = tokenCount(context.usedTokens), maxTokens = tokenCount(context.maxTokens);
+  if (usedTokens === null || !maxTokens) return composition || null;
+  const summary = tokenCount(summaryTokens) ?? 0;
+  const base = composition && typeof composition === 'object'
+    ? composition
+    : {
+        version: 1,
+        usedTokens,
+        maxTokens,
+        source: null,
+        dynamicSource: null,
+        complete: false,
+        parts: [],
+        customization: buildCustomizationPayload(tokenBase),
+        segments: [],
+        trend: { points: [], markers: [], totalRequests: 0, totalMarkers: 0 },
+      };
+  const normalized = hostUsage?.groups ? hostUsage : hostContextMetrics(hostUsage);
+  const staticGroups = normalized?.groups
+    ? normalized.groups.filter(g => g && g.id !== 'chatMessages' && g.id !== 'compactionSummary' && g.tokens > 0)
+    : [];
+  if (staticGroups.length) {
+    const groups = [...staticGroups];
+    const staticSum = groups.reduce((n, g) => n + g.tokens, 0);
+    const summaryCap = Math.min(summary, Math.max(0, usedTokens - staticSum));
+    const effectiveSummary = summaryCap > 0 ? summaryCap : Math.max(0, usedTokens - staticSum);
+    if (effectiveSummary > 0) {
+      groups.push({
+        id: 'compactionSummary',
+        name: 'Compaction Summary',
+        type: 'TOKEN_TYPE_COMPACTION_SUMMARY',
+        source: 'estimated',
+        tokens: effectiveSummary,
+      });
+    }
+    const syntheticHost = {
+      ...normalized,
+      usedTokens,
+      maxTokens,
+      groups,
+    };
+    const next = {
+      ...base,
+      usedTokens,
+      maxTokens,
+      source: 'host-token-groups',
+      complete: false,
+      hostGroups: groups,
+      chatBreakdown: null,
+      segments: hostSegments(usedTokens, maxTokens, syntheticHost),
+      ...(creditUsage ? { creditUsage } : {}),
+    };
+    return tokenBase ? attachTokenBase(next, tokenBase) : next;
+  }
+  const parts = summary > 0 ? [['system', summary]] : [];
+  const dynamic = { source: null, complete: false, parts };
+  const next = {
+    ...base,
+    usedTokens,
+    maxTokens,
+    source: null,
+    dynamicSource: null,
+    complete: false,
+    parts,
+    customization: tokenBase ? buildCustomizationPayload(tokenBase) : base.customization,
+    segments: compositionSegments(usedTokens, maxTokens, dynamic, tokenBase),
+  };
+  delete next.hostGroups;
+  delete next.chatBreakdown;
+  return next;
+}

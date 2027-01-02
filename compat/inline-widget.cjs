@@ -2941,9 +2941,11 @@ module.exports = function installAgPulseInlineWidget() {
     const overWindowRaw=contextOverWindow?(rawContextPct>100?String(rawContextPct):(context.usedFraction*100).toFixed(1)):'';
     const overWindowTip=contextOverWindow?t('contextOverWindow',{raw:overWindowRaw}):'';
     hasContextPercent=hasCapacity;
+    const rpcCompactionsForState=Number.isSafeInteger(speed?.compactionCount)&&speed.compactionCount>=0?speed.compactionCount:null;
     const txCompactionsForState=speed?.transcriptStats&&['ready','partial'].includes(speed.transcriptStats.status)&&typeof speed.transcriptStats.compactionMarkers==='number'?speed.transcriptStats.compactionMarkers:null;
     const sbCompactionsForState=Number.isSafeInteger(speed?.stepBreakdown?.compaction)&&speed.stepBreakdown.compaction>=0?speed.stepBreakdown.compaction:null;
-    const compactionsForState=txCompactionsForState!==null?txCompactionsForState:sbCompactionsForState;
+    const cardCompactionsForState=rpcCompactionsForState!==null&&txCompactionsForState!==null?Math.max(rpcCompactionsForState,txCompactionsForState):(rpcCompactionsForState??txCompactionsForState);
+    const compactionsForState=cardCompactionsForState!==null?cardCompactionsForState:sbCompactionsForState;
     if(pendingCompact&&(pendingCompact.conversationId!==conversationId()||Date.now()-pendingCompact.startedAt>=90000||speed?.compactionState==='compacted'||(compactionsForState!==null&&compactionsForState>pendingCompact.baseCompactions)||(pendingCompact.baseUsedTokens>0&&context?.usedTokens>0&&context.usedTokens<pendingCompact.baseUsedTokens*0.75))){pendingCompact=null;}
     const isCompacting=Boolean(pendingCompact||speed?.compactionState==='compacting');
     if(isCompacting&&!compactPollTimer){compactPollTimer=setTimeout(()=>{compactPollTimer=0;if(!disposed&&!instDisposed&&node?.isConnected)void refresh(true);},1200);}
@@ -2992,13 +2994,13 @@ module.exports = function installAgPulseInlineWidget() {
       }
     }
     const compactions=compactionsForState;
-    // The context card keeps its transcript-only count; the step fallback is for the opt-in chip.
+    // Prefer authoritative RPC compactionCount over async local transcript markers; fall back to stepBreakdown for the opt-in chip.
     const compactionPill=$('context-compaction-pill');
     if(compactionPill){
-      if(txCompactionsForState!==null&&txCompactionsForState>0){
+      if(cardCompactionsForState!==null&&cardCompactionsForState>0){
         hidden(compactionPill,false);
-        text('context-compaction-pill',t('contextCompactionCount',{n:compactions}));
-        attribute(compactionPill,'title',`${t('contextCompactionsTitle',{n:compactions})}\n${t('compactionMetricsBasis')}`);
+        text('context-compaction-pill',t('contextCompactionCount',{n:cardCompactionsForState}));
+        attribute(compactionPill,'title',`${t('contextCompactionsTitle',{n:cardCompactionsForState})}\n${t('compactionMetricsBasis')}`);
       }else{
         hidden(compactionPill,true);
       }
@@ -3054,7 +3056,7 @@ module.exports = function installAgPulseInlineWidget() {
     const openContextBtn=$('compaction-open-context-btn');
     if(openContextBtn)hidden(openContextBtn,hiddenSet.has('context'));
     hidden($('compaction-actions-row'),!canCompact&&hiddenSet.has('context'));
-    hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!(txCompactionsForState!==null&&txCompactionsForState>0)&&!hasBloat);
+    hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!(cardCompactionsForState!==null&&cardCompactionsForState>0)&&!hasBloat);
     if(stepsDrawer){
       const showDrawer=canExpandSteps&&stepsDrawerOpen;
       hidden(stepsDrawer,!showDrawer);
@@ -4299,7 +4301,7 @@ module.exports = function installAgPulseInlineWidget() {
       const next=result?.speed?.contextComposition;
       if(!next)return;
       if(conversation&&result.speed?.conversationId&&result.speed.conversationId!==conversation)return;
-      data={...data,speed:{...data.speed,contextComposition:next}};
+      data={...data,speed:{...data.speed,contextComposition:next,...(result.speed?.context?{context:result.speed.context}:{}),...(result.speed?.compactionState?{compactionState:result.speed.compactionState}:{}),...(Number.isSafeInteger(result.speed?.compactionCount)?{compactionCount:result.speed.compactionCount}:{}),...(result.speed?.stepBreakdown?{stepBreakdown:result.speed.stepBreakdown}:{})}};
       render();
     }).catch(()=>{});
   }
@@ -4319,9 +4321,11 @@ module.exports = function installAgPulseInlineWidget() {
     const readText=()=>(editor.textContent||'').replace(/\u200B/g,'').trim();
     if(readText().length>0){attribute($('context-compact-btn'),'title',t('contextCompactDraftTitle'));attribute($('compaction-card-compact-btn'),'title',t('contextCompactDraftTitle'));return;}
     compactDispatching=true;
+    const rpcBase=Number.isSafeInteger(data?.speed?.compactionCount)&&data.speed.compactionCount>=0?data.speed.compactionCount:null;
     const txBase=data?.speed?.transcriptStats&&['ready','partial'].includes(data.speed.transcriptStats.status)&&typeof data.speed.transcriptStats.compactionMarkers==='number'?data.speed.transcriptStats.compactionMarkers:null;
     const sbBase=Number.isSafeInteger(data?.speed?.stepBreakdown?.compaction)&&data.speed.stepBreakdown.compaction>=0?data.speed.stepBreakdown.compaction:null;
-    const baseCompactions=txBase!==null?txBase:(sbBase??0);
+    const cardBase=rpcBase!==null&&txBase!==null?Math.max(rpcBase,txBase):(rpcBase??txBase);
+    const baseCompactions=cardBase!==null?cardBase:(sbBase??0);
     const baseUsedTokens=data?.speed?.context?.usedTokens??null;
     const conv=conversationId();
     try{
