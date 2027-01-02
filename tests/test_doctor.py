@@ -943,7 +943,7 @@ class DoctorCliWiringTests(unittest.TestCase):
     def test_probe_pids_calls_owner_record_and_win32_powershell_sets_utf8(self):
         staging = Path(tempfile.mkdtemp(prefix='ag-doctor-pids-'))
         self.addCleanup(lambda: shutil.rmtree(staging, ignore_errors=True))
-        home, env, map_ = build_home(staging / 'linux', platform='linux')
+        home, env, map_ = build_home(staging / 'linux', platform='linux', app_asar='no-host/resources/app.asar', write_app=False)
         ctx = doctor.Ctx(
             platform='linux', home=str(home), env=env, source=str(ROOT),
             run=lambda argv, timeout: (0, ''),
