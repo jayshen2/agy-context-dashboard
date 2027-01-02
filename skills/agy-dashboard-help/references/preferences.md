@@ -58,6 +58,7 @@ The standalone IDE extension stores its own copy in its own data directory; ask 
 | `liveSessions` | `true`, `false` | Live Running Sessions chip |
 | `turnFooter` | `true`, `false` | Per-turn reply telemetry footer |
 | `sidebarDashboard` | `true`, `false` | Sidebar dashboard entry |
+| `accountsTab` | `true`, `false` | Dedicated Accounts workspace tab (`true` = own tab, `false` = merged into Settings; default `true`) |
 | `accountSwitcher` | `true`, `false` | Opt-in local manual account switcher (Experimental, default `false`) |
 
 `handoff` and `handoffSkill` are deprecated beta-only experiment keys: writes are rejected on stable branches and stale values in existing preference files are ignored and dropped on the next successful write.

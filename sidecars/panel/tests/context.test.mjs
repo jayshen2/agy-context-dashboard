@@ -407,3 +407,134 @@ test('trajectoryMetrics omits retired compactAdvisor and safeMetrics strips lega
  assert.equal(Object.hasOwn(cleanSaved,'compactAdvisor'),false);
  assert.equal(Object.hasOwn(cleanSaved,'advisorState'),false);
 });
+
+test('post-compaction context estimates immediately when host stream is stale or missing and transitions cleanly on next turn',async t=>{
+ const cid='55555555-5555-4555-8555-555555555555';
+ const compactedRaw={
+  status:'CASCADE_RUN_STATUS_IDLE',
+  trajectory:{
+   cascadeId:cid,
+   steps:[
+    {type:'CORTEX_STEP_TYPE_USER_INPUT',userInput:{userResponse:'start'}},
+    {type:'CORTEX_STEP_TYPE_PLANNER_RESPONSE'},
+    {type:'CORTEX_STEP_TYPE_USER_INPUT',userInput:{userResponse:'more'}},
+    {type:'CORTEX_STEP_TYPE_PLANNER_RESPONSE'},
+    {type:'CORTEX_STEP_TYPE_USER_INPUT',userInput:{userResponse:'/compact'}},
+    {type:'CORTEX_STEP_TYPE_CHECKPOINT',status:'CORTEX_STEP_STATUS_DONE',checkpoint:true,metadata:{
+     createdAt:'2026-12-31T19:44:34Z',
+     modelUsage:{inputTokens:'2188',cacheReadTokens:'475900',outputTokens:'6585',thinkingOutputTokens:'865',responseOutputTokens:'5720'},
+    }},
+   ],
+   generatorMetadata:[
+    {stepIndices:[1],chatModel:{modelDisplayName:'Gemini 4 Neon (XHigh)',usage:{messageId:'g0',inputTokens:'32432',outputTokens:'400',apiProvider:'API_PROVIDER_GOOGLE_GEMINI'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:36000,maxContextTokens:512000}}}},
+    {stepIndices:[3],chatModel:{modelDisplayName:'Gemini 4 Neon (XHigh)',usage:{messageId:'g1',inputTokens:'3371',cacheReadTokens:'472531',outputTokens:'1113',apiProvider:'API_PROVIDER_GOOGLE_GEMINI'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:527537,maxContextTokens:512000}}}},
+   ],
+  },
+ };
+
+ // 1. Direct trajectoryMetrics estimates post-compaction usage immediately (firstRequestInputTokens + summaryTokens) and counts RPC compaction.
+ const direct=trajectoryMetrics(compactedRaw);
+ assert.equal(direct.compactionState,'compacted');
+ assert.equal(direct.compactionCount,1);
+ assert.equal(direct.context.usedTokens,32432+5720);
+ assert.equal(direct.context.estimated,true);
+ assert.equal(safeMetrics(direct,cid).compactionCount,1);
+
+ // 2. Stale StreamAgentStateUpdates (lastStepIndex < checkpoint step) is rejected for usedTokens, while its static system groups calibrate the estimate.
+ const dir1=await mkdtemp(join(tmpdir(),'ag-post-compact-stale-'));t.after(()=>rm(dir1,{recursive:true,force:true}));
+ let phase='compacted';
+ const nextTurnRaw={
+  status:'CASCADE_RUN_STATUS_IDLE',
+  trajectory:{
+   cascadeId:cid,
+   steps:[...compactedRaw.trajectory.steps,{type:'CORTEX_STEP_TYPE_PLANNER_RESPONSE',status:'CORTEX_STEP_STATUS_DONE'}],
+   generatorMetadata:[
+    ...compactedRaw.trajectory.generatorMetadata,
+    {stepIndices:[6],chatModel:{modelDisplayName:'Gemini 4 Neon (XHigh)',usage:{messageId:'g2',inputTokens:'43521',outputTokens:'1671',apiProvider:'API_PROVIDER_GOOGLE_GEMINI'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:56121,maxContextTokens:512000}}}},
+   ],
+  },
+ };
+ const store1=new MetricsStore({
+  discover:async()=>({pid:1}),
+  call:async m=>m==='GetUserStatus'?{userStatus:{email:'a@b.test'}}:m==='RetrieveUserQuotaSummary'?{}:{customizationTokenBase:{totalTokens:22485,groups:[]}},
+  trajectory:async()=>phase==='compacted'?compactedRaw:nextTurnRaw,
+  streamContextWindowUsage:async()=>phase==='compacted'
+   ?{contextWindowUsage:{generatorMetadataIndex:1,lastStepIndex:3,estimatedTokensUsed:477015,maxContextTokens:512000,tokenGroups:[
+     {name:'System Prompt',type:'TOKEN_TYPE_SYSTEM_PROMPT',numTokens:3041},
+     {name:'Skills',type:'TOKEN_TYPE_SKILLS',numTokens:14777},
+     {name:'Tools',type:'TOKEN_TYPE_TOOLS',numTokens:22694},
+     {name:'Chat Messages',type:'TOKEN_TYPE_CHAT_MESSAGES',numTokens:436503},
+    ]}}
+   :{contextWindowUsage:{generatorMetadataIndex:2,lastStepIndex:6,estimatedTokensUsed:45192,maxContextTokens:512000,tokenGroups:[
+     {name:'System Prompt',type:'TOKEN_TYPE_SYSTEM_PROMPT',numTokens:3041},
+     {name:'Skills',type:'TOKEN_TYPE_SKILLS',numTokens:14777},
+     {name:'Tools',type:'TOKEN_TYPE_TOOLS',numTokens:22694},
+     {name:'Chat Messages',type:'TOKEN_TYPE_CHAT_MESSAGES',numTokens:4680},
+    ]}},
+ },{history:new SessionHistory(dir1),transcripts:null,background:null});
+ t.after(()=>store1.dispose());
+
+ const snapStale=await store1.snapshot({conversationId:cid,contextDetail:false});
+ assert.equal(snapStale.speed.compactionState,'compacted');
+ assert.equal(snapStale.speed.compactionCount,1);
+ assert.equal(snapStale.speed.context.usedTokens,3041+14777+22694+5720);
+ assert.equal(snapStale.speed.context.estimated,true);
+ assert.equal(snapStale.speed.contextComposition.usedTokens,3041+14777+22694+5720);
+ assert.equal(snapStale.speed.contextComposition.complete,false);
+ assert.equal(snapStale.speed.contextComposition.hostGroups.some(g=>g.id==='chatMessages'),false);
+ assert.equal(snapStale.speed.contextComposition.hostGroups.find(g=>g.id==='compactionSummary')?.tokens,5720);
+
+ // Once a post-compaction planner response arrives, context switches seamlessly to calibrated live usage.
+ phase='after-next-turn';
+ const snapNext=await store1.snapshot({conversationId:cid,force:true,contextDetail:false});
+ assert.equal(snapNext.speed.compactionState,'idle');
+ assert.equal(snapNext.speed.context.usedTokens,45192);
+ assert.equal(snapNext.speed.context.estimated,false);
+
+ // 3. Missing StreamAgentStateUpdates falls back to GetTokenBase + clamped firstRequestInputTokens + summaryTokens.
+ const dir2=await mkdtemp(join(tmpdir(),'ag-post-compact-missing-'));t.after(()=>rm(dir2,{recursive:true,force:true}));
+ const hugeFirstRaw={
+  ...compactedRaw,
+  trajectory:{
+   ...compactedRaw.trajectory,
+   generatorMetadata:[
+    {stepIndices:[1],chatModel:{modelDisplayName:'Gemini 4 Neon (XHigh)',usage:{messageId:'g0',inputTokens:'96456',outputTokens:'400',apiProvider:'API_PROVIDER_GOOGLE_GEMINI'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:100000,maxContextTokens:512000}}}},
+    compactedRaw.trajectory.generatorMetadata[1],
+   ],
+  },
+ };
+ const store2=new MetricsStore({
+  discover:async()=>({pid:1}),
+  call:async m=>m==='GetUserStatus'?{userStatus:{email:'a@b.test'}}:m==='RetrieveUserQuotaSummary'?{}:{customizationTokenBase:{totalTokens:22485,groups:[]}},
+  trajectory:async()=>hugeFirstRaw,
+  streamContextWindowUsage:async()=>({conversationId:cid}),
+ },{history:new SessionHistory(dir2),transcripts:null,background:null});
+ t.after(()=>store2.dispose());
+
+ const snapMissing=await store2.snapshot({conversationId:cid,contextDetail:false});
+ assert.equal(snapMissing.speed.compactionState,'compacted');
+ assert.equal(snapMissing.speed.context.usedTokens,22485+25000+5720);
+ assert.equal(snapMissing.speed.context.estimated,true);
+ assert.equal(snapMissing.speed.contextComposition.usedTokens,22485+25000+5720);
+
+ // 4. Aborted post-compaction turn with fresh lower CWM keeps host's own post-compaction estimate.
+ const abortedPostCompact=trajectoryMetrics({
+  status:'CASCADE_RUN_STATUS_IDLE',
+  trajectory:{
+   cascadeId:cid,
+   steps:[
+    {type:'CORTEX_STEP_TYPE_PLANNER_RESPONSE'},
+    {type:'CORTEX_STEP_TYPE_CHECKPOINT',status:'CORTEX_STEP_STATUS_DONE',checkpoint:true,metadata:{modelUsage:{responseOutputTokens:'6477'}}},
+    {type:'CORTEX_STEP_TYPE_ERROR_MESSAGE'},
+   ],
+   generatorMetadata:[
+    {stepIndices:[0],chatModel:{modelDisplayName:'Gemini 4 Neon (XHigh)',usage:{messageId:'m0',inputTokens:'508759',outputTokens:'2092',apiProvider:'API_PROVIDER_GOOGLE_GEMINI'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:555074,maxContextTokens:512000}}}},
+    {chatModel:{modelDisplayName:'Gemini 4 Neon (XHigh)',usage:{model:'MODEL_PLACEHOLDER_M535'},chatStartMetadata:{contextWindowMetadata:{estimatedTokensUsed:36298,maxContextTokens:512000}}}},
+   ],
+  },
+ });
+ assert.equal(abortedPostCompact.compactionState,'compacted');
+ assert.equal(abortedPostCompact.compactionCount,1);
+ assert.equal(abortedPostCompact.context.usedTokens,36298);
+ assert.equal(abortedPostCompact.compactionEstimate,undefined);
+});

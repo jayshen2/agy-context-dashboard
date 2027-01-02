@@ -98,7 +98,6 @@ module.exports = function installAgPulseInlineWidget() {
     for(const g of rootEl.querySelectorAll('[data-quota-reset-tz-group]'))hidden(g,primary==='countdown');
     for(const b of rootEl.querySelectorAll('[data-quota-reset-tz]'))attribute(b,'aria-pressed',b.dataset.quotaResetTz===activeTz);
   };
-  let stepsDrawerOpen=false,pendingCompact=null,compactPollTimer=0,compactDispatching=false;
   const setCompositionView=next=>{
     const normalized=COMPOSITION_VIEWS.includes(next)?next:'pie';
     if(compositionView===normalized)return;
@@ -736,6 +735,7 @@ module.exports = function installAgPulseInlineWidget() {
   let composer=null,usageDashboard=null,updateMenu=null;
   let cardLanguagePicker=null,settingsLanguagePicker=null;
   let remoteSessionNote=null,languageRow=null,settingsDialog=null,settingsOpen=false,settingsTrigger=null,settingsHighlightTimer=0,hideCardGithubPop=null,saveNote=null,lastBarLayoutSig='',lastFooterHost='context',lastSettingsSig='',draggingChipId=null;
+  let stepsDrawerOpen=false,pendingCompact=null,compactPollTimer=0,compactDispatching=false;
   const expandedCompositionAccordions=new Set();
   let stickyRemoteHost=null;
   const detectRemoteHost=()=>{
@@ -896,6 +896,7 @@ module.exports = function installAgPulseInlineWidget() {
     stopDensityMotion();densityFrame=null;densityProbe=null;
     manualRequest=null;hoverQuotaRequest=null;lastQuotaHoverAt=0;quotaSigCache=null;setQuotaBusy(false);
     emptyCompact=true;hasContextPercent=false;springNextExpand=false;suppressNextMotion=false;swarmRosterFilter='active';
+    stepsDrawerOpen=false;pendingCompact=null;clearTimeout(compactPollTimer);compactPollTimer=0;
     expandedCompositionAccordions.clear();
     if(!id){hydrated=true;seenEmptySession=true;}
     else if(prevId===null&&seenEmptySession){hydrated=false;}
@@ -1769,6 +1770,7 @@ module.exports = function installAgPulseInlineWidget() {
   function park(){
     if(composer?.kind)parkedKind=composer.kind;
     stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;resizeObserver?.disconnect();modelObserver?.disconnect();
+    clearTimeout(compactPollTimer);compactPollTimer=0;
     if(leftNode?.isConnected)leftNode.remove();
     leftThemeController?.dispose();leftThemeController=null;
     if(!node)return;
@@ -1778,7 +1780,7 @@ module.exports = function installAgPulseInlineWidget() {
   }
   function dispose(){
     instDisposed=true;requestEpoch++;pending=false;refreshRequest=null;manualRequest=null;hoverQuotaRequest=null;
-    clearTimeout(hoverTimer);clearTimeout(openTimer);hideTurnPopover();stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;
+    clearTimeout(hoverTimer);clearTimeout(openTimer);clearTimeout(compactPollTimer);compactPollTimer=0;pendingCompact=null;compactDispatching=false;stepsDrawerOpen=false;hideTurnPopover();stopDensityMotion();densityFrame=null;densityProbe=null;composer=null;
     resizeObserver?.disconnect();modelObserver?.disconnect();themeController?.dispose();leftThemeController?.dispose();hide();
     usageDashboard?.dispose();usageDashboard=null;updateMenu?.dispose();updateMenu=null;themeController=null;leftThemeController=null;
     cardLanguagePicker?.dispose();cardLanguagePicker=null;settingsLanguagePicker?.dispose();settingsLanguagePicker=null;
@@ -2293,6 +2295,11 @@ module.exports = function installAgPulseInlineWidget() {
       void quotaMount.choose('bar');
       void barVisualStyle.choose('pill');
       void barGithub.choose(true);
+      void turnFooter.choose(true);
+      void estimatedCost.choose(true);
+      void quotaFetch.choose(true);
+      void liveSessions.choose(true);
+      void quotaForecast.choose(true);
       void autoExpandBlocks.choose(false);
       void autoExpandKinds.choose([...language.DEFAULT_AUTO_EXPAND_KINDS]);
       void accountSwitcher.choose(false);
@@ -2942,9 +2949,11 @@ module.exports = function installAgPulseInlineWidget() {
     const overWindowRaw=contextOverWindow?(rawContextPct>100?String(rawContextPct):(context.usedFraction*100).toFixed(1)):'';
     const overWindowTip=contextOverWindow?t('contextOverWindow',{raw:overWindowRaw}):'';
     hasContextPercent=hasCapacity;
+    const rpcCompactionsForState=Number.isSafeInteger(speed?.compactionCount)&&speed.compactionCount>=0?speed.compactionCount:null;
     const txCompactionsForState=speed?.transcriptStats&&['ready','partial'].includes(speed.transcriptStats.status)&&typeof speed.transcriptStats.compactionMarkers==='number'?speed.transcriptStats.compactionMarkers:null;
     const sbCompactionsForState=Number.isSafeInteger(speed?.stepBreakdown?.compaction)&&speed.stepBreakdown.compaction>=0?speed.stepBreakdown.compaction:null;
-    const compactionsForState=txCompactionsForState!==null?txCompactionsForState:sbCompactionsForState;
+    const cardCompactionsForState=rpcCompactionsForState!==null&&txCompactionsForState!==null?Math.max(rpcCompactionsForState,txCompactionsForState):(rpcCompactionsForState??txCompactionsForState);
+    const compactionsForState=cardCompactionsForState!==null?cardCompactionsForState:sbCompactionsForState;
     if(pendingCompact&&(pendingCompact.conversationId!==conversationId()||Date.now()-pendingCompact.startedAt>=90000||speed?.compactionState==='compacted'||(compactionsForState!==null&&compactionsForState>pendingCompact.baseCompactions)||(pendingCompact.baseUsedTokens>0&&context?.usedTokens>0&&context.usedTokens<pendingCompact.baseUsedTokens*0.75))){pendingCompact=null;}
     const isCompacting=Boolean(pendingCompact||speed?.compactionState==='compacting');
     if(isCompacting&&!compactPollTimer){compactPollTimer=setTimeout(()=>{compactPollTimer=0;if(!disposed&&!instDisposed&&node?.isConnected)void refresh(true);},1200);}
@@ -2993,13 +3002,13 @@ module.exports = function installAgPulseInlineWidget() {
       }
     }
     const compactions=compactionsForState;
-    // The context card keeps its transcript-only count; the step fallback is for the opt-in chip.
+    // Prefer authoritative RPC compactionCount over async local transcript markers; fall back to stepBreakdown for the opt-in chip.
     const compactionPill=$('context-compaction-pill');
     if(compactionPill){
-      if(txCompactionsForState!==null&&txCompactionsForState>0){
+      if(cardCompactionsForState!==null&&cardCompactionsForState>0){
         hidden(compactionPill,false);
-        text('context-compaction-pill',t('contextCompactionCount',{n:compactions}));
-        attribute(compactionPill,'title',`${t('contextCompactionsTitle',{n:compactions})}\n${t('compactionMetricsBasis')}`);
+        text('context-compaction-pill',t('contextCompactionCount',{n:cardCompactionsForState}));
+        attribute(compactionPill,'title',`${t('contextCompactionsTitle',{n:cardCompactionsForState})}\n${t('compactionMetricsBasis')}`);
       }else{
         hidden(compactionPill,true);
       }
@@ -3055,7 +3064,7 @@ module.exports = function installAgPulseInlineWidget() {
     const openContextBtn=$('compaction-open-context-btn');
     if(openContextBtn)hidden(openContextBtn,hiddenSet.has('context'));
     hidden($('compaction-actions-row'),!canCompact&&hiddenSet.has('context'));
-    hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!(txCompactionsForState!==null&&txCompactionsForState>0)&&!hasBloat);
+    hidden($('context-submeta-row'),roundCount===null&&!canCompact&&!(cardCompactionsForState!==null&&cardCompactionsForState>0)&&!hasBloat);
     if(stepsDrawer){
       const showDrawer=canExpandSteps&&stepsDrawerOpen;
       hidden(stepsDrawer,!showDrawer);
@@ -4302,7 +4311,7 @@ module.exports = function installAgPulseInlineWidget() {
       const next=result?.speed?.contextComposition;
       if(!next)return;
       if(conversation&&result.speed?.conversationId&&result.speed.conversationId!==conversation)return;
-      data={...data,speed:{...data.speed,contextComposition:next}};
+      data={...data,speed:{...data.speed,contextComposition:next,...(result.speed?.context?{context:result.speed.context}:{}),...(result.speed?.compactionState?{compactionState:result.speed.compactionState}:{}),...(Number.isSafeInteger(result.speed?.compactionCount)?{compactionCount:result.speed.compactionCount}:{}),...(result.speed?.stepBreakdown?{stepBreakdown:result.speed.stepBreakdown}:{})}};
       render();
     }).catch(()=>{});
   }
@@ -4322,9 +4331,11 @@ module.exports = function installAgPulseInlineWidget() {
     const readText=()=>(editor.textContent||'').replace(/\u200B/g,'').trim();
     if(readText().length>0){attribute($('context-compact-btn'),'title',t('contextCompactDraftTitle'));attribute($('compaction-card-compact-btn'),'title',t('contextCompactDraftTitle'));return;}
     compactDispatching=true;
+    const rpcBase=Number.isSafeInteger(data?.speed?.compactionCount)&&data.speed.compactionCount>=0?data.speed.compactionCount:null;
     const txBase=data?.speed?.transcriptStats&&['ready','partial'].includes(data.speed.transcriptStats.status)&&typeof data.speed.transcriptStats.compactionMarkers==='number'?data.speed.transcriptStats.compactionMarkers:null;
     const sbBase=Number.isSafeInteger(data?.speed?.stepBreakdown?.compaction)&&data.speed.stepBreakdown.compaction>=0?data.speed.stepBreakdown.compaction:null;
-    const baseCompactions=txBase!==null?txBase:(sbBase??0);
+    const cardBase=rpcBase!==null&&txBase!==null?Math.max(rpcBase,txBase):(rpcBase??txBase);
+    const baseCompactions=cardBase!==null?cardBase:(sbBase??0);
     const baseUsedTokens=data?.speed?.context?.usedTokens??null;
     const conv=conversationId();
     try{
@@ -4531,7 +4542,7 @@ module.exports = function installAgPulseInlineWidget() {
   const timerId=setInterval(()=>{mount();if(!instances.length)pollHostPrefs();for(const inst of instances)inst.poll();},1000);
   window.__agPulseDispose=()=>{
     disposed=true;hostI18nEpoch++;
-    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();hostUiLocalization.dispose();hostSwarmLocalization.dispose();autoExpandBlocks.dispose();autoExpandKinds.dispose();stopAutoExpandBlocks();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();cacheHitTone.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();quotaMount.dispose();barGithub.dispose();turnFooter.dispose();estimatedCost.dispose();sidebarDashboard.dispose();accountsTab.dispose();quotaFetch.dispose();liveSessions.dispose();quotaForecast.dispose();accountSwitcher.dispose();hostNativeChinese.dispose();hostI18n?.dispose();hostSettings?.dispose();menuPatch?.dispose?.();delete window.__agPulseOnPreferences;
+    clearInterval(timerId);clearTimeout(turnFooterTimer);if(layoutFrame!==null)cancelAnimationFrame(layoutFrame);observer.disconnect();preferences.dispose();speedStyle.dispose();usageScope.dispose();quotaDisplay.dispose();hostUiLocalization.dispose();hostSwarmLocalization.dispose();autoExpandBlocks.dispose();autoExpandKinds.dispose();stopAutoExpandBlocks();inlineCacheHit.dispose();cacheChipMode.dispose();barColorsPref.dispose();themeModePref.dispose();panelThemePref.dispose();panelWallpaperPref.dispose();cacheHitTone.dispose();cacheHitTiers.dispose();barPrefs.dispose();stripMode.dispose();barPlacement.dispose();quotaMount.dispose();barVisualStyle.dispose();barGithub.dispose();turnFooter.dispose();estimatedCost.dispose();sidebarDashboard.dispose();accountsTab.dispose();quotaFetch.dispose();liveSessions.dispose();quotaForecast.dispose();accountSwitcher.dispose();hostNativeChinese.dispose();hostI18n?.dispose();hostSettings?.dispose();menuPatch?.dispose?.();delete window.__agPulseOnPreferences;
     for(const el of document.querySelectorAll('[data-ag-pulse-turn-footer]'))el.remove();
     document.getElementById('ag-pulse-turn-footer-style')?.remove();
     for(const inst of instances.splice(0))inst.dispose();

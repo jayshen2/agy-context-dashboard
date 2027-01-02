@@ -536,6 +536,15 @@ export class UsageLedger{
         return result;
       }
     }
+    if(!allBuckets){
+      try{
+        const info=await lstat(join(this.directory,scope));
+        if(info.isSymbolicLink()||!info.isDirectory())return {total:0,page:1,pageSize:safePageSize,totalPages:1,models:[],rows:[],unreadableFiles:0};
+      }catch(e){
+        if(e?.code==='ENOENT')return {total:0,page:1,pageSize:safePageSize,totalPages:1,models:[],rows:[],unreadableFiles:0};
+        throw e;
+      }
+    }
     const staging=allBuckets?join(this.directory,'.reqs-all-'+randomUUID()+'.tmp'):join(this.directory,scope,'.reqs-'+randomUUID()+'.tmp');
     try{
       const result=await this.diskJob({action:'requests',scope,directory:allBuckets?this.directory:join(this.directory,scope),buckets:allBuckets?bucketNames:null,conversationHash:convHash,model:normModel,role:normRole,convRoles:normRole!=='all'?roleMap:null,page:safePage,pageSize:safePageSize,staging},{isCurrent});
@@ -775,7 +784,11 @@ export class DesktopUsage{
         if(state.backgroundGeneration===state.recoveryGeneration){state.needsDisk=false;state.needsRead=false;if(state.failureKind==='recovery'){state.failed=false;state.failureKind=null;state.failures=0;}state.persistedForegroundVersion=state.backgroundForegroundVersion;this.updateLiveError();this.scheduleLive(state,0);return;}
       }else if(status?.state==='limited'){
         state.backgroundRequested=false;state.failed=true;state.failureKind='recovery';this.updateLiveError();this.scheduleLive(state,this.liveBackgroundRetryMs);return;
-      }else {this.scheduleLive(state,this.liveBackgroundPollMs);return;}
+      }else if(status?.state==='processing'){
+        this.scheduleLive(state,this.liveBackgroundPollMs);return;
+      }else{
+        state.backgroundRequested=false;
+      }
     }
     state.backgroundRequested=true;state.backgroundCommitted=false;state.backgroundGeneration=state.recoveryGeneration;state.backgroundForegroundVersion=this.store.usageFailureVersion?.('foreground:'+state.id)??null;
     if(!this.store.startBackground(state.scope,state.id,entry,()=>this.liveRecoveryCurrent(state)&&this.store.sessions?.get(state.id)===entry)){
@@ -886,10 +899,21 @@ export class DesktopUsage{
         const completed=this.store.sessions?.get(c.id),revision=JSON.stringify([s?.stepCount??null,s?.modifiedAt??s?.lastModifiedTime??null,s?.status??null,s?.lastUserInputStepIndex??null]);
         if(s&&completed?.backgroundUsageComplete===true&&completed.backgroundRevision===revision){
           const stable=!c.readSignature||await c.readSignature()===c.signature;if(!current())return {current};if(!stable)throw Error('History changed during import');
-          const children=(completed.data?.delegatedConversations||[]).filter(child=>conversationId(child)&&child!==c.id);
+          const children=(completed.data?.delegatedConversations||[])
+            .filter(child=>typeof child==='string'&&conversationId.test(child))
+            .map(child=>child.toLowerCase())
+            .filter(child=>child!==c.id);
+          if(children.length){
+            if(this.delegatedScope!==scope||this.delegatedEpoch!==this.store.epoch){this.delegatedCandidates.clear();this.delegatedScope=scope;this.delegatedEpoch=this.store.epoch;}
+            for(const child of children){if(this.delegatedCandidates.size>=this.maxMapEntries)break;this.delegatedCandidates.set(child,{id:child});}
+          }
+          const maxSelected=completePass?this.maxMapEntries:this.maxCandidates;
           for(const child of children)if(!candidates.has(child)&&!this.passSeen.has(child)){
             if(candidates.size>=this.maxMapEntries||completePass&&this.passSeen.size+this.fullRemaining.size>=this.maxMapEntries){missing++;break;}
-            candidates.set(child,{id:child});if(completePass)this.fullRemaining.set(child,{id:child});
+            const entry={id:child};
+            candidates.set(child,entry);
+            if(completePass)this.fullRemaining.set(child,entry);
+            if(selected.length<maxSelected)selected.push(entry);
           }
           this.fingerprints.set(c.id,mark);this.capMap(this.fingerprints);this.passFailures.delete(c.id);this.readFailures.delete(c.id);
           if(this.host){journal[key]={signature,state:'complete',failures:0,retryAt:0,hasDelegates:children.length>0};dirty=true;}
@@ -901,18 +925,22 @@ export class DesktopUsage{
         const summary=s?{stepCount:s.stepCount,lastModifiedTime:s.modifiedAt,status:s.status,lastUserInputStepIndex:s.lastUserInputStepIndex}:{};
         if(sliceRpc&&this.itemDelay>0){await this.waitItemDelay(this.itemDelay);if(!current())return {current};}
         sliceRpc=true;
-        const raw=await this.store.client.trajectory(c.id,{summary,force:forced,isCurrent:current,usageOnly:true});
+        const needDelegateSteps=Boolean(old?.hasDelegates||s?.hasActiveChildren||s?.hasRunningSubagents);
+        const raw=await this.store.client.trajectory(c.id,{summary,force:forced,isCurrent:current,usageOnly:!needDelegateSteps});
         if(!current())return {current};
         const steps=Array.isArray(raw?.trajectory?.steps)?raw.trajectory.steps:(raw?.usageOnly?[]:null);
         if(!raw?.trajectory||!steps||!Array.isArray(raw.trajectory.generatorMetadata))throw Error('Incomplete historical statistics');
         const settledEmptyDb=c.hasDb===true&&(!Number.isFinite(c.modifiedAtMs)||this.now()-c.modifiedAtMs>=60000);
         if(!s&&!steps.length&&!raw.trajectory.generatorMetadata.length&&!settledEmptyDb)throw Error('History not yet readable');
         const children=this.rememberDelegates(scope,c.id,raw);
+        const maxSelected=completePass?this.maxMapEntries:this.maxCandidates;
         for(const id of children)if(!candidates.has(id)&&!this.passSeen.has(id)){
           // Match the existing local-history discovery ceiling and keep an
           // iterative map walk, so nested/shared/cyclic delegation cannot recurse.
           if(candidates.size>=this.maxMapEntries||completePass&&this.passSeen.size+this.fullRemaining.size>=this.maxMapEntries){missing++;break;}
-          candidates.set(id,{id});if(completePass)this.fullRemaining.set(id,{id});
+          const entry={id};
+          candidates.set(id,entry);if(completePass)this.fullRemaining.set(id,entry);
+          if(selected.length<maxSelected)selected.push(entry);
         }
         const stable=!c.readSignature||await c.readSignature()===c.signature;
         if(!current())return {current};
@@ -921,7 +949,8 @@ export class DesktopUsage{
         this.fingerprints.set(c.id,mark);this.capMap(this.fingerprints);
         this.passFailures.delete(c.id);
         this.readFailures.delete(c.id);
-        if(this.host){journal[key]={signature,state:'complete',failures:0,retryAt:0,hasDelegates:children.length>0};dirty=true;}
+        const hasDelegates=children.length>0||Boolean(raw?.usageOnly&&!steps.length&&old?.hasDelegates);
+        if(this.host){journal[key]={signature,state:'complete',failures:0,retryAt:0,hasDelegates};dirty=true;}
       }catch{
         if(!current())return {current};this.passFailures.add(c.id);
         const remembered=this.readFailures.get(c.id),failures=Math.max(unchanged?old?.failures||0:0,remembered?.signature===signature?remembered.failures:0)+1;

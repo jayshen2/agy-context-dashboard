@@ -183,6 +183,7 @@ export function safeMetrics(value, conversationId) {
   result.model = formattedModel ? formattedModel.slice(0,256) : null;
   result.status = typeof value.status === 'string' && /^[A-Z0-9_]+$/.test(value.status) ? value.status : null;
   result.compactionState = ['compacting', 'compacted', 'idle'].includes(value.compactionState) ? value.compactionState : 'idle';
+  if (Object.hasOwn(value, 'compactionCount') && tokenNumber(value.compactionCount)) result.compactionCount = value.compactionCount;
   result.context = safeContext(value.context) || null;
   if (Object.hasOwn(value, 'modelBreakdown')) result.modelBreakdown = safeSessionModelBreakdown(value.modelBreakdown);
   if (Object.hasOwn(value, 'cacheMissSurges')) result.cacheMissSurges = tokenNumber(value.cacheMissSurges) ? value.cacheMissSurges : 0;
@@ -260,6 +261,9 @@ export function shouldKeepSaved(saved, fresh) {
 
 export function reconcileMetrics(saved, fresh, savedAt = null) {
   if (shouldKeepSaved(saved,fresh)) return {...saved,taskUsage:safeTaskUsage(fresh.taskUsage)||safeTaskUsage(saved.taskUsage),delegatedConversations:fresh.delegatedConversations||saved.delegatedConversations,transcriptStats:fresh.transcriptStats||null,transcriptRestoredFromHistory:false,context:fresh.context || null,contextRestored:false,
+    ...(fresh.compactionState ? { compactionState: fresh.compactionState } : {}),
+    ...(tokenNumber(fresh.compactionCount) ? { compactionCount: fresh.compactionCount } : {}),
+    ...(fresh.compactionEstimate ? { compactionEstimate: fresh.compactionEstimate } : {}),
     ...(fresh.contextComposition ? { contextComposition: fresh.contextComposition } : {}),
     ...(fresh.orchestrator ? { orchestrator: fresh.orchestrator } : saved.orchestrator ? { orchestrator: saved.orchestrator } : {}),
     restoredFromHistory:true,savedAt};

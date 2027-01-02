@@ -233,7 +233,7 @@ export async function inspectHostDebugState({
       const { stdout } = await runPs(execFileImpl, ['-eo', 'pid=,args=']);
       processes = parseDesktopProcesses(stdout, 'linux');
     } else if (platform === 'win32') {
-      const script = "Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe' OR Name='antigravity.exe'\" | Select-Object ProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress";
+      const script = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); $OutputEncoding = [Console]::OutputEncoding; Get-CimInstance Win32_Process -Filter \"Name='Antigravity.exe' OR Name='antigravity.exe'\" | Select-Object ProcessId,ExecutablePath,CommandLine | ConvertTo-Json -Compress";
       const { stdout } = await invokeExecFile(
         execFileImpl,
         'powershell.exe',

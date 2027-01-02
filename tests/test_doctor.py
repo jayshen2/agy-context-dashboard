@@ -925,6 +925,63 @@ class DoctorCliWiringTests(unittest.TestCase):
         doc = json.loads(result.stdout)
         self.assertEqual(doc['schema'], 1)
         self.assertEqual(len(doc['checks']), 12)
+        internal_errors = [
+            (item['id'], item.get('evidence', {}).get('detail'))
+            for item in doc['checks']
+            if (item.get('evidence') or {}).get('reason') == 'internal-error'
+        ]
+        self.assertEqual(internal_errors, [], f'doctor checks threw internal errors: {internal_errors}')
+
+    def test_ctx_run_executes_real_subprocess_on_current_platform(self):
+        staging = Path(tempfile.mkdtemp(prefix='ag-doctor-run-'))
+        self.addCleanup(lambda: shutil.rmtree(staging, ignore_errors=True))
+        ctx = doctor.Ctx(platform=sys.platform, home=str(staging), env=dict(os.environ), source=str(ROOT))
+        code, stdout = ctx.run([sys.executable, '-c', 'print("ok")'], 5, encoding='utf-8')
+        self.assertEqual(code, 0)
+        self.assertEqual(stdout.strip(), 'ok')
+
+    def test_probe_pids_calls_owner_record_and_win32_powershell_sets_utf8(self):
+        staging = Path(tempfile.mkdtemp(prefix='ag-doctor-pids-'))
+        self.addCleanup(lambda: shutil.rmtree(staging, ignore_errors=True))
+        home, env, map_ = build_home(staging / 'linux', platform='linux', app_asar='no-host/resources/app.asar', write_app=False)
+        ctx = doctor.Ctx(
+            platform='linux', home=str(home), env=env, source=str(ROOT),
+            run=lambda argv, timeout: (0, ''),
+        )
+        self.assertIn(ALIVE_PID, ctx.probe_pids())
+
+        captured = []
+        win_home, win_env, _win_map = build_home(staging / 'win', platform='win32')
+        win_ctx = doctor.Ctx(
+            platform='win32', home=str(win_home), env=win_env, source=str(ROOT),
+            run=lambda argv, timeout: (captured.append(argv), (0, '[]'))[1],
+        )
+        win_ctx.process_cmdline(ALIVE_PID)
+        win_ctx.process_rows()
+        self.assertEqual(len(captured), 2)
+        for argv in captured:
+            self.assertIn('[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)', argv[-1])
+
+    def test_update_transaction_detects_sibling_directories_in_plugins_dir(self):
+        staging = Path(tempfile.mkdtemp(prefix='ag-doctor-tx-'))
+        self.addCleanup(lambda: shutil.rmtree(staging, ignore_errors=True))
+        home, env, map_ = build_home(staging / 'sibling', mixed_source=True)
+        plugins_dir = map_['plugin'].parent
+        tx_dir = plugins_dir / '.antigravity-pulse-update-transaction'
+        bk_dir = plugins_dir / '.antigravity-pulse-update-backups'
+        tx_dir.mkdir(parents=True, exist_ok=True)
+        bk_dir.mkdir(parents=True, exist_ok=True)
+        _write(tx_dir / 'journal.json', json.dumps({'schema': 1, 'phase': 'installing'}))
+        old_stamp = time.time() - 48 * 3600
+        os.utime(tx_dir, (old_stamp, old_stamp))
+        os.utime(bk_dir, (old_stamp, old_stamp))
+        kwargs = {'platform': 'win32', 'home': str(home), 'env': env, 'source': str(ROOT)}
+        kwargs.update(fake_context(map_, listeners={ALIVE_PID: [PORT]}))
+        doc = doctor.run_checks(**kwargs, checks=['update.transaction'])
+        check = doc['checks'][0]
+        self.assertEqual(check['status'], 'fail')
+        self.assertEqual(check['evidence']['entries'], 'backups, transaction')
+        self.assertTrue(check['evidence']['journalPresent'])
 
     def test_manage_py_rejects_an_unknown_scope_with_two(self):
         result = subprocess.run([sys.executable, str(ROOT / 'manage.py'), 'doctor', '--scope', 'nope'],

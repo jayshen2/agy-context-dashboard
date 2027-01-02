@@ -826,7 +826,7 @@ export async function summarizeTranscriptArchive(root, conversationId, { modelAl
   const id = conversationId.toLowerCase();
   let steps = 0, rounds = 0, measuredRequests = 0, compactions = 0;
   const stepBreakdown = { user: 0, planner: 0, tool: 0, compaction: 0, other: 0 };
-  let userTokens = 0, assistantTokens = 0, toolTokens = 0, systemTokens = 0;
+  let userTokens = 0, assistantTokens = 0, responseTokens = 0, thinkingTokens = 0, toolTokens = 0, systemTokens = 0;
   let uncached = 0, cacheRead = 0, cacheWrite = 0, output = 0;
   let lastContextTokens = 0, lastActiveAt = null;
   const modelMap = new Map();
@@ -843,7 +843,12 @@ export async function summarizeTranscriptArchive(root, conversationId, { modelAl
     const contentTok = obj.content?.tokens || 0;
     const thinkingTok = obj.thinking?.tokens || 0;
     if (rawType === 'USER_INPUT') { rounds += 1; stepBreakdown.user += 1; userTokens += contentTok; }
-    else if (rawType === 'PLANNER_RESPONSE') { stepBreakdown.planner += 1; assistantTokens += contentTok + thinkingTok; }
+    else if (rawType === 'PLANNER_RESPONSE') {
+      stepBreakdown.planner += 1;
+      responseTokens += contentTok;
+      thinkingTokens += thinkingTok;
+      assistantTokens += contentTok + thinkingTok;
+    }
     else if (/COMPACTION|CHECKPOINT/.test(rawType)) { compactions += 1; stepBreakdown.compaction += 1; systemTokens += contentTok; }
     else if (rawType === 'SYSTEM_MESSAGE') { stepBreakdown.other += 1; systemTokens += contentTok; }
     else { stepBreakdown.tool += 1; toolTokens += contentTok; }
@@ -887,10 +892,26 @@ export async function summarizeTranscriptArchive(root, conversationId, { modelAl
     })
     : null;
   const transcriptStats = {
+    version: 1,
     status: 'ready',
+    reason: null,
+    source: 'local-recorded-text',
+    estimated: true,
+    complete: true,
     matchedSteps: steps,
-    tokens: { user: userTokens, assistant: assistantTokens, tool: toolTokens, system: systemTokens },
+    userTokens,
+    assistantTokens,
+    responseTokens,
+    thinkingTokens,
+    toolTokens,
+    systemTokens,
+    totalTokens: userTokens + assistantTokens + toolTokens + systemTokens,
     compactionMarkers: compactions,
+    imageSteps: 0,
+    toolCallTokens: 0,
+    heavyToolCalls: 0,
+    toolBreakdown: [],
+    bloatWarnings: [],
   };
   const contextComposition = context && context.maxTokens ? compositionMetrics({ context, transcript: transcriptStats }) : null;
   const est = estimateModelsCost(Object.fromEntries(modelMap), { date: lastActiveAt || undefined });

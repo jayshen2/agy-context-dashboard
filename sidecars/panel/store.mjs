@@ -3,8 +3,8 @@ import {dirname,join} from 'node:path';
 import {collectionFailure} from './collection-state.mjs';
 import { createHash } from 'node:crypto';
 import { AntigravityClient } from './client.mjs';
-import { quotaMetrics, trajectoryMetrics } from './metrics.mjs';
-import { compositionMetrics, attachTokenBase, tokenBaseMetrics, hostContextMetrics, attachHostContextUsage } from './composition.mjs';
+import { quotaMetrics, trajectoryMetrics, estimatePostCompactionTokens, isStaleHostUsageAfterCompaction } from './metrics.mjs';
+import { compositionMetrics, attachTokenBase, tokenBaseMetrics, hostContextMetrics, attachHostContextUsage, buildPostCompactionComposition } from './composition.mjs';
 import { extractAccountCredits, extractCreditUsageSummary, estimateModelsCost } from './pricing.mjs';
 import { makeFoldCache, summarizeTranscriptArchive } from './audit.mjs';
 import { SessionHistory, usableMetrics, reconcileMetrics, safeMetrics } from './history.mjs';
@@ -541,7 +541,7 @@ export class MetricsStore {
           if (!speed) sessionError = e.message;
         }
         const entry=this.sessions.get(selected.toLowerCase());
-        if(entry?.collection||this.background?.state(selected.toLowerCase()))collection={...entry?.collection,...this.background?.state(selected.toLowerCase()),freshness:usableMetrics(speed)?'saved':'unavailable',lastSuccessAt:entry.lastSuccessAt||null};
+        if(entry?.collection||this.background?.state(selected.toLowerCase()))collection={...entry?.collection,...this.background?.state(selected.toLowerCase()),freshness:usableMetrics(speed)?'saved':'unavailable',lastSuccessAt:entry?.lastSuccessAt||null};
       }
     } catch (e) {
       connection = this.quota ? 'stale' : 'offline'; error = e.message;
@@ -554,26 +554,68 @@ export class MetricsStore {
     }
     if(!collection&&conversationId){
       const entry=this.sessions.get(conversationId.toLowerCase());
-      if(entry?.collection||this.background?.state(conversationId.toLowerCase()))collection={...entry?.collection,...this.background?.state(conversationId.toLowerCase()),freshness:usableMetrics(speed)?'saved':'unavailable',lastSuccessAt:entry.lastSuccessAt||null};
+      if(entry?.collection||this.background?.state(conversationId.toLowerCase()))collection={...entry?.collection,...this.background?.state(conversationId.toLowerCase()),freshness:usableMetrics(speed)?'saved':'unavailable',lastSuccessAt:entry?.lastSuccessAt||null};
     }
     // Only an explicit context-card request triggers GetTokenBase and
     // StreamAgentStateUpdates RPCs. Later polls reuse cached values smoothly.
     const needsRpcHostContext = Boolean(speed?.archivedFallback === 'rpc' && speed?.context && speed.context.maxTokens === null);
-    if (speed?.contextComposition || needsRpcHostContext) {
+    if (speed?.contextComposition || needsRpcHostContext || (speed?.compactionState === 'compacted' && speed?.compactionEstimate)) {
       const targetId = speed.conversationId || conversationId || null;
       const hostMark = `${speed.steps ?? ''}:${speed.requests ?? ''}:${speed.lastActiveAt ?? ''}`;
+      const isPostCompact = Boolean(speed?.compactionState === 'compacted' && speed?.compactionEstimate);
       if (contextDetail || speed?.compactionState === 'compacted' || needsRpcHostContext) {
         await Promise.allSettled([
-          contextDetail && speed.contextComposition ? this.refreshTokenBase() : Promise.resolve(null),
+          (contextDetail && speed.contextComposition) || isPostCompact ? this.refreshTokenBase() : Promise.resolve(null),
           targetId ? this.refreshHostContext(targetId, hostMark) : Promise.resolve(null),
         ]);
       }
       let nextComposition = speed.contextComposition;
       let nextContext = speed.context;
-      if (nextComposition && this.tokenBase) nextComposition = attachTokenBase(nextComposition, this.tokenBase);
-      if (targetId) {
-        const cachedEntry = this.hostContextCache.get(targetId.toLowerCase());
-        const cachedHost = cachedEntry?.value;
+      const cachedEntry = targetId ? this.hostContextCache.get(targetId.toLowerCase()) : null;
+      const cachedHost = cachedEntry?.value || null;
+      if (isPostCompact) {
+        const hostUsage = cachedHost?.hostUsage || null;
+        const hostFresh = Boolean(
+          hostUsage && cachedEntry?.mark === hostMark && hostUsage.usedTokens > 0 && hostUsage.maxTokens > 0 &&
+          !isStaleHostUsageAfterCompaction(hostUsage, speed.compactionEstimate),
+        );
+        if (hostFresh) {
+          const synced = contextMetrics(
+            { estimatedTokensUsed: hostUsage.usedTokens, maxContextTokens: hostUsage.maxTokens },
+            { model: speed.context?.model || speed.model, sampledAt: speed.context?.sampledAt || speed.lastActiveAt, estimated: false },
+          );
+          if (synced) nextContext = synced;
+          if (!nextComposition && nextContext && nextContext.maxTokens > 0) {
+            nextComposition = compositionMetrics({ context: nextContext, steps: [], generators: [], hostUsage });
+          }
+          if (nextComposition && this.tokenBase) nextComposition = attachTokenBase(nextComposition, this.tokenBase);
+          if (nextComposition) nextComposition = attachHostContextUsage(nextComposition, hostUsage, cachedHost?.creditUsage || null);
+        } else {
+          const est = estimatePostCompactionTokens({
+            preCompactionTokens: speed.compactionEstimate.preCompactionTokens,
+            hostUsage,
+            tokenBase: this.tokenBase,
+            firstRequestInputTokens: speed.compactionEstimate.firstRequestInputTokens,
+            summaryTokens: speed.compactionEstimate.summaryTokens,
+          });
+          const maxTokens = hostUsage?.maxTokens || speed.context?.maxTokens || null;
+          const estimatedCtx = contextMetrics(
+            { estimatedTokensUsed: est.usedTokens, maxContextTokens: maxTokens },
+            { model: speed.context?.model || speed.model, sampledAt: speed.context?.sampledAt || speed.lastActiveAt, estimated: true },
+          );
+          if (estimatedCtx) nextContext = estimatedCtx;
+          if (nextComposition || (nextContext && nextContext.maxTokens > 0)) {
+            nextComposition = buildPostCompactionComposition(nextComposition, {
+              context: nextContext,
+              hostUsage,
+              creditUsage: cachedHost?.creditUsage || null,
+              tokenBase: this.tokenBase,
+              summaryTokens: est.summaryTokens,
+            });
+          }
+        }
+      } else {
+        if (nextComposition && this.tokenBase) nextComposition = attachTokenBase(nextComposition, this.tokenBase);
         if (cachedHost?.hostUsage) {
           if (cachedEntry.mark === hostMark && cachedHost.hostUsage.usedTokens > 0 && cachedHost.hostUsage.maxTokens > 0) {
             const synced = contextMetrics(

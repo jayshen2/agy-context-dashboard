@@ -191,3 +191,51 @@ test('i18n exposes trilingual bar customization copy and connectBarPreferences h
   assert.equal(ctrl.contextChipMode, 'rounds');
   ctrl.dispose();
 });
+
+test('inline widget disposes every preference controller, scopes compact state per instance, and resets all modal toggles', async () => {
+  const widgetSrc = await readFile(new URL('../../../compat/inline-widget.cjs', import.meta.url), 'utf8');
+  const hostSettingsSrc = await readFile(new URL('../../../compat/host-settings.cjs', import.meta.url), 'utf8');
+
+  // Every top-level language.connect* controller must be disposed in window.__agPulseDispose
+  const disposeStart = widgetSrc.indexOf('window.__agPulseDispose=');
+  assert.ok(disposeStart > 0, 'window.__agPulseDispose should exist');
+  const disposeBlock = widgetSrc.slice(disposeStart);
+  const controllers = [...widgetSrc.matchAll(/\bconst\s+(\w+)\s*=\s*language\.connect\w+\(/g)].map(m => m[1]);
+  assert.ok(controllers.length >= 25, `expected >= 25 preference controllers, found ${controllers.length}`);
+  for (const name of controllers) {
+    assert.ok(
+      disposeBlock.includes(`${name}.dispose()`),
+      `window.__agPulseDispose should dispose preference controller "${name}"`
+    );
+  }
+
+  // Per-composer compaction & steps drawer state must live inside createStripInstance() and clean up timers on dispose
+  const factoryStart = widgetSrc.indexOf('function createStripInstance()');
+  assert.ok(factoryStart > 0);
+  const moduleScope = widgetSrc.slice(0, factoryStart);
+  for (const stateVar of ['stepsDrawerOpen', 'pendingCompact', 'compactPollTimer', 'compactDispatching']) {
+    assert.equal(
+      new RegExp(`\\blet\\b[^;\\n]*\\b${stateVar}\\b`).test(moduleScope),
+      false,
+      `${stateVar} must be scoped inside createStripInstance(), not module-global`
+    );
+  }
+  const instDisposeStart = widgetSrc.indexOf('function dispose(){', factoryStart);
+  assert.ok(instDisposeStart > factoryStart);
+  const instDisposeBlock = widgetSrc.slice(instDisposeStart, widgetSrc.indexOf('function ensureLeftQuotaMount', instDisposeStart));
+  assert.ok(instDisposeBlock.includes('clearTimeout(compactPollTimer)'), 'instance dispose() must clear compactPollTimer');
+
+  // Inline settings Reset must reset every feature toggle shown in the modal
+  const resetStart = widgetSrc.indexOf("$('bar-customize-reset')?.addEventListener('click'");
+  assert.ok(resetStart > 0);
+  const resetBlock = widgetSrc.slice(resetStart, widgetSrc.indexOf('});', resetStart));
+  for (const ctrlName of ['turnFooter', 'estimatedCost', 'quotaFetch', 'liveSessions', 'quotaForecast']) {
+    assert.ok(resetBlock.includes(`${ctrlName}.choose(true)`), `inline settings Reset should reset ${ctrlName}`);
+  }
+
+  // Host settings resetAll() should also reset accountsTab
+  const hostResetStart = hostSettingsSrc.indexOf('function resetAll()');
+  assert.ok(hostResetStart > 0);
+  const hostResetBlock = hostSettingsSrc.slice(hostResetStart, hostSettingsSrc.indexOf('\n  }', hostResetStart));
+  assert.ok(hostResetBlock.includes('accountsTab?.choose?.(true)'), 'host-settings resetAll() should reset accountsTab');
+});

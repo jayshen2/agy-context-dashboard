@@ -317,6 +317,13 @@ test('SessionAuditService and MetricsStore recover unindexed archived sessions v
   assert.equal(coldSnap.speed.model, 'Gemini 4 Hydrogen (High)');
   assert.equal(coldSnap.speed.context.usedTokens, 20000);
   assert.equal(coldSnap.speed.context.maxTokens, 1048576);
+  assert.equal(coldSnap.speed.transcriptStats.status, 'ready');
+  assert.ok(Number.isSafeInteger(coldSnap.speed.transcriptStats.totalTokens) && coldSnap.speed.transcriptStats.totalTokens > 0);
+  assert.ok(Number.isSafeInteger(coldSnap.speed.transcriptStats.userTokens));
+  assert.ok(Number.isSafeInteger(coldSnap.speed.transcriptStats.assistantTokens));
+  assert.ok(coldSnap.speed.contextComposition && Array.isArray(coldSnap.speed.contextComposition.segments));
+  assert.ok(coldSnap.speed.contextComposition.segments.every(seg => Number.isFinite(seg.fraction) && Number.isFinite(seg.tokens)));
+  assert.ok(coldSnap.speed.contextComposition.segments.some(seg => seg.id !== 'remaining' && seg.fraction > 0), 'Archived transcript composition must include non-remaining dynamic segments');
 
   const coldAudit = await auditService.getAudit(coldCid, { force: true });
   assert.equal(coldAudit.archivedFallback, 'transcript');
