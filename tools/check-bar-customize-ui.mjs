@@ -278,6 +278,18 @@ try {
   });
   await waitForPref('quotaMount', 'left');
 
+  // Toggle optional switches off, then verify #bar-customize-reset restores all of them
+  for (const [attr, prefKey] of [
+    ['data-turn-footer-choice', 'turnFooter'],
+    ['data-estimated-cost-choice', 'estimatedCost'],
+    ['data-quota-fetch-choice', 'quotaFetch'],
+    ['data-live-sessions-choice', 'liveSessions'],
+    ['data-quota-forecast-choice', 'quotaForecast'],
+  ]) {
+    await s.locator(`[${attr}="false"]`).click();
+    await waitForPref(prefKey, false);
+  }
+
   await s.locator('#bar-customize-reset').click();
   await page.waitForFunction(() => {
     const bar = document.getElementById('ag-pulse-status-bar');
@@ -289,6 +301,9 @@ try {
   assert.deepEqual(prefs.barColors, {});
   assert.equal(prefs.themeMode, 'auto');
   assert.equal(prefs.cacheHitTone, 'accent');
+  for (const prefKey of ['turnFooter', 'estimatedCost', 'quotaFetch', 'liveSessions', 'quotaForecast']) {
+    await waitForPref(prefKey, true);
+  }
   await waitForPref('quotaMount', 'bar');
 
   await s.locator('[data-quota-mount-choice=left]').click();

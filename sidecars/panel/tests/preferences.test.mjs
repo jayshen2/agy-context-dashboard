@@ -471,3 +471,79 @@ test('deprecated handoff experiment keys are rejected and never read back or rew
   assert.equal(raw.quotaForecast,true);
   for(const key of ['handoff','handoffSkill'])assert.equal(Object.hasOwn(raw,key),false);
 });
+
+test('accountsTab is omitted when unset, defaults to true, validates booleans and persists across all bridges',async t=>{
+  const {file,store}=await fixture(t);
+  const language=create(null);
+  assert.equal(language.normalizeAccountsTab(undefined),true);
+  assert.equal(language.normalizeAccountsTab(true),true);
+  assert.equal(language.normalizeAccountsTab(false),false);
+  assert.equal(language.normalizeAccountsTab('no'),true);
+  const initial=await store.get();
+  assert.equal(Object.hasOwn(initial,'accountsTab'),false);
+  await store.set({accountsTab:false});
+  let saved=await new PreferencesStore({file}).get();
+  assert.equal(saved.accountsTab,false);assert.equal(saved.language,null);
+  await store.set({language:'zh-CN'});
+  saved=await new PreferencesStore({file}).get();
+  assert.equal(saved.accountsTab,false,'unrelated writes preserve stored accountsTab');
+  assert.equal(saved.language,'zh-CN');
+  await store.set({accountsTab:true});
+  saved=await new PreferencesStore({file}).get();
+  assert.equal(saved.accountsTab,true);
+  for(const bad of [{accountsTab:'false'},{accountsTab:0},{accountsTab:null},{accountsTab:false,extra:'x'}])await assert.rejects(store.set(bad));
+  for(const rel of ['../../../compat/ipc-host.cjs','../../../compat/runtime-ui.mjs','../../../compat/preferences.mjs']){
+    const src=await readFile(new URL(rel,import.meta.url),'utf8');
+    assert.ok(src.includes("'accountsTab'"),`${rel} should whitelist accountsTab`);
+  }
+  let revision=1,fail=false;
+  const ctrl=language.connectAccountsTab({initial:false,write:async input=>{if(fail)throw Error('io');return {language:null,accountsTab:input.accountsTab,revision:++revision};}});
+  assert.equal(ctrl.enabled,false);
+  await ctrl.choose(true);assert.equal(ctrl.enabled,true);assert.equal(ctrl.error,false);
+  ctrl.sync({language:null,accountsTab:false,revision:1});assert.equal(ctrl.enabled,true);
+  fail=true;await ctrl.choose(false);assert.equal(ctrl.enabled,false);assert.equal(ctrl.error,true);
+  ctrl.dispose();
+});
+
+test('PreferencesStore retries transient read/rename locks and refuses to wipe existing settings on persistent read errors',async t=>{
+  const {file}=await fixture(t);
+  const base=new PreferencesStore({file});
+  await base.set({language:'zh-CN',themeMode:'dark',accountsTab:false,barGithub:false});
+  const beforeDisk=await readFile(file,'utf8');
+
+  // Persistent EBUSY on readFile must reject and leave existing preferences.json untouched.
+  let blockedReads=0;
+  const blockedStore=new PreferencesStore({
+    file,
+    retryDelays:[1,1],
+    readFileFn:async()=>{blockedReads++;throw Object.assign(new Error('resource busy'),{code:'EBUSY'});},
+  });
+  await assert.rejects(blockedStore.set({themeMode:'light'}),err=>err?.code==='EBUSY');
+  assert.equal(blockedReads,3,'readFile retries transient EBUSY before failing');
+  assert.equal(await readFile(file,'utf8'),beforeDisk,'existing preferences must not be overwritten with defaults');
+
+  // Transient EBUSY on readFile + transient EPERM on rename recover without losing unrelated settings.
+  let readAttempts=0,renameAttempts=0;
+  const {rename}=await import('node:fs/promises');
+  const flakyStore=new PreferencesStore({
+    file,
+    retryDelays:[1,1],
+    readFileFn:async(...args)=>{
+      readAttempts++;
+      if(readAttempts===1)throw Object.assign(new Error('temporary busy'),{code:'EBUSY'});
+      return readFile(...args);
+    },
+    renameFn:async(...args)=>{
+      renameAttempts++;
+      if(renameAttempts===1)throw Object.assign(new Error('temporary lock'),{code:'EPERM'});
+      return rename(...args);
+    },
+  });
+  const updated=await flakyStore.set({themeMode:'light'});
+  assert.equal(readAttempts,2);
+  assert.equal(renameAttempts,2);
+  assert.equal(updated.themeMode,'light');
+  assert.equal(updated.language,'zh-CN');
+  assert.equal(updated.accountsTab,false);
+  assert.equal(updated.barGithub,false);
+});
