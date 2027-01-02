@@ -58,6 +58,7 @@ test('trajectoryMetrics falls back to step metadata.modelUsage when cloud genera
   };
 
   const result = trajectoryMetrics(raw);
+  assert.equal(result.complete, true, 'stepFallbackGenerators must preserve complete=true when all steps/metadata arrived');
   assert.equal(result.requests, 2);
   assert.equal(result.model, 'Gemini (Internal BYOM)');
   assert.equal(result.tokens.uncachedTokens, 3200);
@@ -170,4 +171,79 @@ test('MetricsStore.snapshot upgrades cloud session context capacity when StreamA
   assert.equal(snap.speed.context.maxTokens, 512000);
   assert.ok(Math.abs(snap.speed.context.usedFraction - 50500 / 512000) < 1e-9);
   assert.ok(snap.speed.contextComposition);
+});
+
+test('cloud session with stepFallbackGenerators updates across polls instead of freezing in SessionHistory', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-cloud-advance-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  const steps = [
+    { type: 'CORTEX_STEP_TYPE_USER_INPUT', status: 'CORTEX_STEP_STATUS_DONE', metadata: { createdAt: '2026-12-27T03:00:00Z' } },
+    {
+      type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE',
+      status: 'CORTEX_STEP_STATUS_DONE',
+      metadata: {
+        createdAt: '2026-12-27T03:00:01Z',
+        finishedGeneratingAt: '2026-12-27T03:00:03Z',
+        generatorModel: 'MODEL_GOOGLE_GEMINI_INTERNAL_BYOM',
+        modelUsage: { inputTokens: '1000', cacheReadTokens: '4000', outputTokens: '200' },
+      },
+      plannerResponse: { response: '1' },
+    },
+  ];
+  const client = {
+    discover: async () => ({ port: 12345, csrf: 'tok', pid: 101 }),
+    call: async (method, body) => {
+      if (method === 'GetUserStatus') return { userStatus: { email: 'cloud@example.test' } };
+      if (method === 'RetrieveUserQuotaSummary') return { response: { groups: [] } };
+      if (method === 'GetCascadeTrajectorySteps') return { steps: body.stepOffset === 0 ? steps : [] };
+      if (method === 'GetCascadeTrajectoryGeneratorMetadata') return { generatorMetadata: body.generatorMetadataOffset === 0 ? steps.map((_, i) => ({ stepIndices: [i] })) : [] };
+      return {};
+    },
+    trajectory: async () => { throw new Error('会话暂时没有可用统计'); },
+  };
+  const store = new MetricsStore(client, { history: new SessionHistory(dir), background: null, transcripts: null });
+  t.after(() => store.dispose());
+
+  const first = await store.snapshot({ conversationId: CLOUD_ID, force: true, selectLatest: false });
+  assert.equal(first.speed.requests, 1);
+  assert.equal(first.speed.complete, true);
+
+  steps.push({
+    type: 'CORTEX_STEP_TYPE_PLANNER_RESPONSE',
+    status: 'CORTEX_STEP_STATUS_DONE',
+    metadata: {
+      createdAt: '2026-12-27T03:01:01Z',
+      finishedGeneratingAt: '2026-12-27T03:01:04Z',
+      generatorModel: 'MODEL_GOOGLE_GEMINI_INTERNAL_BYOM',
+      modelUsage: { inputTokens: '1500', cacheReadTokens: '8500', outputTokens: '350' },
+    },
+    plannerResponse: { response: '2' },
+  });
+
+  const second = await store.snapshot({ conversationId: CLOUD_ID, force: true, selectLatest: false });
+  assert.equal(second.speed.requests, 2, 'Subsequent poll must advance cloud session requests');
+  assert.equal(second.speed.tokens.outputTokens, 550);
+  assert.notEqual(second.speed.restoredFromHistory, true);
+});
+
+test('MetricsStore.snapshot tolerates missing session entry when background state is present', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'ag-store-bg-entry-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const client = {
+    discover: async () => ({ port: 12345, csrf: 'tok', pid: 102 }),
+    call: async method => {
+      if (method === 'GetUserStatus') return { userStatus: { email: 'bg@example.test' } };
+      if (method === 'RetrieveUserQuotaSummary') return { response: { groups: [] } };
+      return {};
+    },
+    trajectory: async () => { throw new Error('temporary rpc failure'); },
+  };
+  const background = { state: id => (id === CLOUD_ID ? { state: 'processing', stage: 'steps', processedSteps: 10, processedGenerators: 2 } : null), reset() {}, dispose() {} };
+  const store = new MetricsStore(client, { history: new SessionHistory(dir), background, transcripts: null });
+  t.after(() => store.dispose());
+
+  const snap = await store.snapshot({ conversationId: CLOUD_ID, selectLatest: false });
+  assert.equal(snap.collection.state, 'processing');
+  assert.equal(snap.collection.lastSuccessAt, null);
 });

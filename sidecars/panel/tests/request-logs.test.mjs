@@ -392,3 +392,18 @@ test('mergeSparseRequestRow and queryRowsInMemory preserve richer timing fields 
   assert.equal(paged.total, 1);
   assert.equal(paged.items[0].tps, 100);
 });
+
+test('UsageLedger.queryRequests returns an empty page instead of SQLITE_CANTOPEN when a single-account bucket directory does not yet exist', async t => {
+  const ledger = await makeLedger(t);
+  const freshAccount = sha('brand-new-account-without-dir');
+  const res = await ledger.queryRequests(freshAccount, { page: 1, pageSize: 50 });
+  assert.deepEqual(res, {
+    total: 0,
+    page: 1,
+    pageSize: 50,
+    totalPages: 1,
+    models: [],
+    rows: [],
+    unreadableFiles: 0,
+  });
+});

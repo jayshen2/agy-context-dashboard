@@ -541,7 +541,7 @@ export class MetricsStore {
           if (!speed) sessionError = e.message;
         }
         const entry=this.sessions.get(selected.toLowerCase());
-        if(entry?.collection||this.background?.state(selected.toLowerCase()))collection={...entry?.collection,...this.background?.state(selected.toLowerCase()),freshness:usableMetrics(speed)?'saved':'unavailable',lastSuccessAt:entry.lastSuccessAt||null};
+        if(entry?.collection||this.background?.state(selected.toLowerCase()))collection={...entry?.collection,...this.background?.state(selected.toLowerCase()),freshness:usableMetrics(speed)?'saved':'unavailable',lastSuccessAt:entry?.lastSuccessAt||null};
       }
     } catch (e) {
       connection = this.quota ? 'stale' : 'offline'; error = e.message;
@@ -554,7 +554,7 @@ export class MetricsStore {
     }
     if(!collection&&conversationId){
       const entry=this.sessions.get(conversationId.toLowerCase());
-      if(entry?.collection||this.background?.state(conversationId.toLowerCase()))collection={...entry?.collection,...this.background?.state(conversationId.toLowerCase()),freshness:usableMetrics(speed)?'saved':'unavailable',lastSuccessAt:entry.lastSuccessAt||null};
+      if(entry?.collection||this.background?.state(conversationId.toLowerCase()))collection={...entry?.collection,...this.background?.state(conversationId.toLowerCase()),freshness:usableMetrics(speed)?'saved':'unavailable',lastSuccessAt:entry?.lastSuccessAt||null};
     }
     // Only an explicit context-card request triggers GetTokenBase and
     // StreamAgentStateUpdates RPCs. Later polls reuse cached values smoothly.

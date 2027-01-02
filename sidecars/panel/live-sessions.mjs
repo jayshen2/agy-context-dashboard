@@ -252,10 +252,15 @@ export function buildRunningSessions({ summaries = [], sessions = null, tailCach
     const runningSubs = subs.filter(item => isRunningStatus(item.status));
     const startedMs = Date.parse(s.createdAt || s.modifiedAt || '');
     const durationSec = Number.isFinite(startedMs) ? Math.max(0, Math.floor((now - startedMs) / 1000)) : null;
-    const tpsRaw = cachedSession?.latest?.tps ?? cachedSession?.tps ?? null;
+    const tpsRaw = cachedSession?.latestTps ?? cachedSession?.latest?.tps ?? cachedSession?.tps ?? null;
     const tps = typeof tpsRaw === 'number' && Number.isFinite(tpsRaw) && tpsRaw > 0 ? Number(tpsRaw.toFixed(1)) : null;
-    const ctxPctRaw = cachedSession?.context?.percent ?? null;
-    const contextPercent = typeof ctxPctRaw === 'number' && Number.isFinite(ctxPctRaw) ? Math.round(ctxPctRaw) : null;
+    const usedFractionRaw = cachedSession?.context?.usedFraction;
+    const ctxPctRaw = typeof usedFractionRaw === 'number' && Number.isFinite(usedFractionRaw)
+      ? usedFractionRaw * 100
+      : (cachedSession?.context?.percent ?? null);
+    const contextPercent = typeof ctxPctRaw === 'number' && Number.isFinite(ctxPctRaw)
+      ? Math.max(0, Math.min(100, Math.round(ctxPctRaw)))
+      : null;
     return {
       id: s.id,
       title: cleanLine(s.title || '', 80) || 'Untitled',

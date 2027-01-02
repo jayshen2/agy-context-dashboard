@@ -226,7 +226,7 @@ function compositionSegments(usedTokens, maxTokens, dynamic, tokenBase = null) {
   const segments = [];
   const custom = tokenBase ? tokenBase.totalTokens : null;
   const parts = Array.isArray(dynamic?.parts) ? dynamic.parts : [];
-  const sum = parts.reduce((n, [, v]) => n + Math.max(0, v), 0);
+  const sum = parts.reduce((n, [, v]) => n + (Number.isFinite(v) ? Math.max(0, v) : 0), 0);
   if (custom === null && sum === 0) {
     segments.push({ id: 'remaining', tokens: Math.max(0, maxTokens - usedTokens), fraction: Math.max(0, 1 - Math.min(1, usedTokens / maxTokens)) });
     return segments;
@@ -237,11 +237,11 @@ function compositionSegments(usedTokens, maxTokens, dynamic, tokenBase = null) {
   const room = Math.max(0, usedTokens - customBudget);
   if (dynamic?.complete) {
     const scale = sum > 0 ? room / sum : 0;
-    for (const [id, value] of parts) if (value > 0) segments.push({ id, tokens: value, fraction: ((value * scale) / maxTokens) * totalScale });
+    for (const [id, value] of parts) if (Number.isFinite(value) && value > 0) segments.push({ id, tokens: value, fraction: ((value * scale) / maxTokens) * totalScale });
     if (sum === 0 && room > 0) segments.push({ id: 'other', tokens: room, fraction: (room / maxTokens) * totalScale });
   } else {
     const scale = sum > room && sum > 0 ? room / sum : 1;
-    for (const [id, value] of parts) if (value > 0) segments.push({ id, tokens: value, fraction: ((value * scale) / maxTokens) * totalScale });
+    for (const [id, value] of parts) if (Number.isFinite(value) && value > 0) segments.push({ id, tokens: value, fraction: ((value * scale) / maxTokens) * totalScale });
     const unattributed = Math.max(0, room - sum * scale);
     if (unattributed > 0) segments.push({ id: 'other', tokens: Math.round(unattributed), fraction: (unattributed / maxTokens) * totalScale });
   }

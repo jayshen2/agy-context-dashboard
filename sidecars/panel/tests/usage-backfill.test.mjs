@@ -314,3 +314,81 @@ test('zero-byte sqlite WAL side effects during read do not trigger false history
  assert.equal(journal[key(id)].state,'complete');
  assert.equal((await ledger.summary(account)).requests,2);
 });
+
+test('background-complete fast path validates delegatedConversation IDs via RegExp.test and queues children',async t=>{
+ const {ledger}=await setup(t);
+ const childId='33333333-3333-3333-3333-333333333333';
+ const listedSummary={id,status:'CASCADE_RUN_STATUS_IDLE',modifiedAt:'2026-10-15T00:00:00Z',stepCount:4,lastUserInputStepIndex:2};
+ const revision=JSON.stringify([4,'2026-10-15T00:00:00Z','CASCADE_RUN_STATUS_IDLE',2]);
+ const calls=[];
+ const store={
+  identity:account,
+  epoch:1,
+  sessions:new Map([[id,{backgroundUsageComplete:true,backgroundRevision:revision,data:{delegatedConversations:[childId.toUpperCase(),'not-a-guid',id]}}]]),
+  listConversations:async()=>[listedSummary],
+  client:{
+   trajectory:async cid=>{
+    calls.push(cid);
+    const value=raw(1);value.trajectory.cascadeId=cid;
+    value.trajectory.generatorMetadata[0].chatModel.usage.responseId=cid;
+    return value;
+   },
+  },
+ };
+ const usage=tracker(t,store,ledger);
+ await usage.sync();
+ assert.deepEqual(calls,[childId],'Fast path skips parent RPC and backfills delegated child without throwing TypeError');
+ assert.equal(usage.confirmedMissingConversations,0);
+ assert.equal((await ledger.backfillState(account,'app'))[key(id)].hasDelegates,true);
+ assert.equal((await ledger.summary(account)).totalTokens,20);
+});
+
+test('known delegated conversations disable usageOnly and preserve hasDelegates across empty-step fallbacks',async t=>{
+ const {ledger}=await setup(t);
+ const childId='44444444-4444-4444-4444-444444444444';
+ const seenOptions=[];
+ await ledger.saveBackfillState(account,'app',{
+  [key(id)]:{signature:key('stale'),state:'complete',failures:0,retryAt:0,hasDelegates:true},
+ });
+ const store=baseStore();
+ store.client.trajectory=async(cid,opts)=>{
+  seenOptions.push({cid,usageOnly:opts.usageOnly});
+  const value=raw(1);value.trajectory.cascadeId=cid;
+  value.trajectory.generatorMetadata[0].chatModel.usage.responseId=cid;
+  if(cid===id&&opts.usageOnly===false){
+   value.trajectory.steps.push({invokeSubagent:{results:[{conversationId:childId}]}});
+  }
+  return value;
+ };
+ const usage=tracker(t,store,ledger);
+ await usage.sync();
+ assert.equal(seenOptions.find(x=>x.cid===id)?.usageOnly,false,'Known delegated parents request steps so unlisted children are discovered');
+ assert.equal(seenOptions.some(x=>x.cid===childId),true);
+ assert.equal((await ledger.backfillState(account,'app'))[key(id)].hasDelegates,true);
+});
+
+test('runLiveBackground re-requests background collection instead of spinning 1s forever when status returns null',async t=>{
+ const {ledger}=await setup(t);
+ let bgState=null,startCalls=0;
+ const entry={data:null};
+ const store={
+  identity:account,
+  epoch:1,
+  sessions:new Map([[id,entry]]),
+  background:{state:()=>bgState},
+  startBackground:()=>{startCalls++;bgState={state:'processing'};return true;},
+  usageFailureVersion:()=>1,
+  setUsagePersistenceError:()=>{},
+  listConversations:async()=>[],
+  client:{trajectory:async()=>raw(1)},
+ };
+ const usage=new DesktopUsage(store,ledger,{host:'app',discoverLocal:async()=>({conversations:[],errors:0}),liveBackgroundPollMs:60000,liveBackgroundRetryMs:60000});
+ t.after(()=>usage.dispose());
+ const state=usage.newLiveState(account,id,1);
+ state.needsDisk=true;
+ state.backgroundRequested=true;
+ state.backgroundCommitted=false;
+ usage.runLiveBackground(state);
+ assert.equal(startCalls,1,'Null status with uncommitted request clears stale flag and re-requests background collection');
+ assert.equal(state.backgroundRequested,true);
+});

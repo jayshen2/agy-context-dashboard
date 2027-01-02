@@ -209,9 +209,10 @@ export function trajectoryMetrics(response, storage = null, options = null) {
   const rawGenerators = trajectory.generatorMetadata || [];
   const samples = storage?.samples || [], ids = storage?.ids || new Map();
   const steps = trajectory.steps || [];
-  const generators = (!storage && !rawGenerators.some(g => g?.chatModel?.usage))
-    ? (stepFallbackGenerators(steps) || rawGenerators)
-    : rawGenerators;
+  const fallbackGenerators = (!storage && !rawGenerators.some(g => g?.chatModel?.usage))
+    ? stepFallbackGenerators(steps)
+    : null;
+  const generators = fallbackGenerators || rawGenerators;
   const stepPhases = new Uint8Array(steps.length);
   const stepTurns = new Int32Array(steps.length);
   const orchTurns = new Set();
@@ -824,7 +825,10 @@ export function trajectoryMetrics(response, storage = null, options = null) {
       };
     }),
     totalCompletedTurns: turnSegments.length,
-    complete: Number(response.numTotalGeneratorMetadata ?? generators.length) === generators.length,
+    complete: fallbackGenerators
+      ? Number(response.numTotalSteps ?? steps.length) === steps.length
+        && Number(response.numTotalGeneratorMetadata ?? rawGenerators.length) === rawGenerators.length
+      : Number(response.numTotalGeneratorMetadata ?? generators.length) === generators.length,
   };
 }
 
