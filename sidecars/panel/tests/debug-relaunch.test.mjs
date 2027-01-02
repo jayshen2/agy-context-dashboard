@@ -86,6 +86,7 @@ test('inspectHostDebugState filters helpers/language_server and detects debug po
       assert.equal(file, 'powershell.exe');
       assert.equal(options.windowsHide, true);
       assert.ok(options.timeout >= 25000);
+      assert.ok(args.at(-1).includes('[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)'));
       assert.ok(args.at(-1).includes('Win32_Process'));
       return {
         stdout: '\uFEFF' + JSON.stringify([

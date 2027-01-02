@@ -36,8 +36,21 @@ async function resolveRealWindowsDesktop(env = process.env) {
       );
     });
     const match = stdout.match(/^\s*Desktop\s+REG_(?:EXPAND_)?SZ\s+(.+)$/im);
-    const expanded = match ? expandWindowsEnv(match[1].trim(), env) : '';
-    cachedWindowsDesktop = expanded && !/%[^%]+%/.test(expanded) ? expanded : null;
+    let expanded = match ? expandWindowsEnv(match[1].trim(), env) : '';
+    if (expanded.includes('\uFFFD')) {
+      const psScript = "[Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false); [Environment]::GetFolderPath('Desktop')";
+      const psOut = await new Promise((resolvePromise, reject) => {
+        execFile(
+          'powershell.exe',
+          ['-NoProfile', '-NonInteractive', '-Command', psScript],
+          { windowsHide: true, timeout: 5000 },
+          (error, out) => (error ? reject(error) : resolvePromise(String(out || ''))),
+        );
+      }).catch(() => '');
+      const clean = psOut.replace(/^\uFEFF/, '').trim();
+      if (clean && !clean.includes('\uFFFD')) expanded = clean;
+    }
+    cachedWindowsDesktop = expanded && !expanded.includes('\uFFFD') && !/%[^%]+%/.test(expanded) ? expanded : null;
   } catch {
     cachedWindowsDesktop = null;
   }
@@ -694,6 +707,7 @@ export async function inspectDesktopLaunch({ platform = process.platform, home =
 function defaultExecPowerShell(updates) {
   const script = [
     "$ErrorActionPreference = 'Stop'",
+    '[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)',
     '$payload = [Console]::In.ReadToEnd() | ConvertFrom-Json',
     '$ws = New-Object -ComObject WScript.Shell',
     'foreach ($u in @($payload)) {',
@@ -708,6 +722,7 @@ function defaultExecPowerShell(updates) {
   return new Promise((resolvePromise, rejectPromise) => {
     const child = execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', encoded],
       { windowsHide: true, timeout: 10000 }, error => (error ? rejectPromise(error) : resolvePromise()));
+    child.stdin?.on?.('error', () => {});
     child.stdin.end(JSON.stringify(updates), 'utf8');
   });
 }
